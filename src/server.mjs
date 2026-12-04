@@ -754,6 +754,10 @@ async function handleApi(req, res, urlObj) {
     const note = String(body.note || '').trim();
 
     if (!title) return json(res, 400, { error: '请填写做了什么' });
+    // 编码防护：标题出现替换符或整串问号，说明请求不是 UTF-8（脚本误用 GBK 发送），拒绝写入
+    if (/[\uFFFD]/.test(title) || /^[\s?？]+$/.test(title)) {
+      return json(res, 400, { error: '标题出现乱码，请用页面里的补录表单重新填写' });
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(res, 400, { error: '日期格式无效' });
 
     // 存成一条手动任务（归属当天）

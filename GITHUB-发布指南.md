@@ -25,13 +25,13 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（已完成 ✅ v1.0.9，最新）
+## 二、发布安装包（已完成 ✅ v1.0.10，最新）
 
-最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.9**
-附件：`DingTalkWorkbench-Setup-v1.0.9.exe`（56.7 MB）
+最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.10**
+附件：`DingTalkWorkbench-Setup-v1.0.10.exe`（56.7 MB）
 （历史版本：v1.0.8 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.8 、v1.0.7 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.7 、v1.0.6 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6 、v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
 
-**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.9 升级提示，点一下即可静默安装。
+**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.10 升级提示，点一下即可静默安装。
 
 以后发新版：
 1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
@@ -72,7 +72,10 @@ git push
 
 ## 六、本次新增功能一览
 
-**v1.0.9（最新）**
+**v1.0.10（最新）**
+- **修复操作记录乱码**：清理了 2026-11-25 补录时因编码问题写入的乱码记录；后端同时加了乱码防护，标题出现替换符或整串问号时拒绝写入，避免再产生
+
+**v1.0.9**
 - **修复在线升级卡死**：老版本（配置里没有仓库地址的）升级到 1.0.9 后也能直接收到升级推送，不再卡在红色「未配置仓库」提示
 - 升级模块内置官方仓库兜底：任何版本点「检查更新」都能正常工作，无需手动配置仓库
 
