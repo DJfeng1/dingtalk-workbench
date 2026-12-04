@@ -3,7 +3,7 @@
  * 服务端 /api/health、升级检查、构建脚本都从这里读，避免多处硬编码不一致。
  * 每次发版只改这一处 + installer.iss（构建脚本会自动同步 installer.iss）。
  */
-export const VERSION = '1.0.10';
+export const VERSION = '1.0.11';
 
 /** 语义化版本比较：a > b 返回 1，相等 0，a < b 返回 -1 */
 export function compareVersion(a, b) {

@@ -422,10 +422,10 @@ function boardCardHtml(t, colKey) {
   const prioClass = `prio-${prio}`;
 
   const sourceLine = isManual
-    ? '<span class="src-badge manual">✍️ 手动</span>'
+    ? '<span class="src-badge manual">手动</span>'
     : kind === 'at'
-      ? `<span class="src-badge at">📣 群@ · ${esc(t.conversationName || '群聊')}</span>`
-      : `<span class="src-badge dm">💬 私聊</span>`;
+      ? `<span class="src-badge at">群@ · ${esc(t.conversationName || '群聊')}</span>`
+      : `<span class="src-badge dm">私聊</span>`;
 
   const actions = [];
   if (!isDone) {
@@ -459,7 +459,7 @@ function boardCardHtml(t, colKey) {
     })()}
 
     <div class="board-card-tags">
-      ${s.due ? `<span class="tag due">⏰ ${esc(s.due)}</span>` : ''}
+      ${s.due ? `<span class="tag due">${esc(s.due)}</span>` : ''}
       ${s.category ? `<span class="tag cat">${esc(s.category)}</span>` : ''}
     </div>
 

@@ -72,6 +72,41 @@ export function extractResourceRefs(raw = {}) {
 }
 
 /**
+ * 清洗 dws 原始媒体占位符文本，例如
+ *   [图片消息](mediaId=$iwEKAq...)        → [图片]
+ *   [图片消息](mediaId=a)[图片消息](mediaId=b) → [图片 ×2]
+ *   [文件消息](mediaId=xxx)               → [文件]
+ * 采集内容里本身就可能带这种原始占位，必须在入库和展示前统一洗掉。
+ */
+export function cleanMediaPlaceholders(text) {
+  let t = String(text || '');
+  if (!t) return '';
+
+  // dws CLI 的辅助提示语不是消息内容，先整段剔除
+  t = t
+    .replace(/注意[：:]\s*如需下载使用\s*dws\s+[\w\s-]*download[\w\s-]*命令下载[。.]?/gi, ' ')
+    .replace(/fileId[：:]\s*[A-Za-z0-9+/=_-]{10,}/g, ' ');
+
+  // 按类型统计出现次数（图片/视频/语音/文件/表情）
+  const counts = {};
+  t = t.replace(/\[(图片|视频|语音|音频|文件|表情|位置|名片)消息\]\(mediaId=[^)]*\)/gi, (_, kind) => {
+    const k = kind === '音频' ? '语音' : kind;
+    counts[k] = (counts[k] || 0) + 1;
+    return ' ';
+  });
+  // 残留的 mediaId=(...) 片段
+  t = t.replace(/\[[^\]]{0,20}\]\(mediaId=[^)]*\)/gi, ' ').replace(/mediaId=[^\s)\]]+/gi, ' ');
+
+  const tags = Object.entries(counts)
+    .map(([k, n]) => `[${k}${n > 1 ? ` ×${n}` : ''}]`)
+    .join(' ');
+
+  t = t.replace(/[ \t]{2,}/g, ' ').replace(/\s+\n/g, '\n').trim();
+  if (!tags) return t;
+  return t ? `${tags} ${t}` : tags;
+}
+
+/**
  * 生成媒体消息的可读描述（不下载资源时使用）
  * 返回 { text, msgType }
  */

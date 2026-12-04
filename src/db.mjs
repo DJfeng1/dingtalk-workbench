@@ -151,6 +151,37 @@ export function initDb() {
       db.prepare("INSERT INTO meta(key,value) VALUES('purge_trivial_v1',?)").run(String(r.changes || 0));
     }
   } catch {}
+
+  // 一次性迁移：清洗历史消息里 dws 原始媒体占位符 [图片消息](mediaId=…)
+  // 以及把「吐槽/闲聊评论」从看板和日报里剔除。
+  try {
+    const done2 = db.prepare("SELECT value FROM meta WHERE key='purge_trivial_v2'").get();
+    if (!done2) {
+      // 1) 媒体占位符：逐条用 JS 函数清洗（SQLite 没有正则替换）
+      const rows = db.prepare("SELECT id, content FROM messages WHERE content LIKE '%mediaId=%'").all();
+      const upd = db.prepare('UPDATE messages SET content=? WHERE id=?');
+      for (const r of rows) {
+        const c = r.content
+          .replace(/\[(图片|视频|语音|音频|文件|表情|位置|名片)消息\]\(mediaId=[^)]*\)/gi, (_, k) => `[${k === '音频' ? '语音' : k}]`)
+          .replace(/\[[^\]]{0,20}\]\(mediaId=[^)]*\)/gi, ' ')
+          .replace(/mediaId=[^\s)\]]+/gi, ' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim() || '[媒体消息]';
+        upd.run(c, r.id);
+      }
+      // 2) 连锁：仍判为闲聊的摘要（标题是纯占位/吐槽）→ skipped
+      const sum = db.prepare(
+        `UPDATE summaries SET status='skipped', task=NULL, brief=NULL, error='trivial:吐槽闲聊清理'
+          WHERE status='done'
+            AND ( task LIKE '%??%' OR task LIKE '%mediaId%'
+                  OR category='闲聊'
+                  OR task IN (SELECT task FROM summaries WHERE task IS NOT NULL AND
+                     (task LIKE '%土土的%' OR task LIKE '%跟想象%' OR task LIKE '%就这样子吧%'
+                      OR task LIKE '%就我做的%' OR task LIKE '%算了吧%' OR task LIKE '%随便%')) )`
+      ).run();
+      db.prepare("INSERT INTO meta(key,value) VALUES('purge_trivial_v2',?)").run(String((sum.changes || 0)));
+    }
+  } catch {}
   return db;
 }
 

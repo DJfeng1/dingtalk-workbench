@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { loadConfig, resolveDwsPath, PATHS } from './config.mjs';
-import { describeMedia, normalizeMsgType } from './media.mjs';
+import { describeMedia, normalizeMsgType, cleanMediaPlaceholders } from './media.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -78,6 +78,8 @@ function extractEvent(evt, kind) {
     const described = describeMedia(evt);
     content = described.text;
   }
+  // dws 会在正文里塞原始占位符 [图片消息](mediaId=…)，统一洗成 [图片] 这类可读标签
+  content = cleanMediaPlaceholders(content);
   // 连描述都生成不出来（既无正文也无类型线索）才丢弃
   if (!content.trim()) return null;
 
@@ -365,7 +367,7 @@ async function backfillAtMe(hours) {
   for (const it of items) {
     const txt = it.text || it.content;
     const described = describeMedia(it);
-    const txtFinal = txt || described.text;
+    const txtFinal = cleanMediaPlaceholders(txt || described.text);
     if (!txtFinal.trim()) continue;
     if (isSelf(it, self)) continue;
 
@@ -433,7 +435,7 @@ async function backfillDirect(hours) {
     for (const it of items) {
       const txt = it.text || it.content;
       const described = describeMedia(it);
-      const txtFinal = txt || described.text;
+      const txtFinal = cleanMediaPlaceholders(txt || described.text);
       if (!txtFinal.trim()) continue;
       if (isSelf(it, self)) continue;
       const et = parseDingTime(it.createTime || it.time);
