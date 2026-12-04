@@ -277,39 +277,9 @@ export function buildFallbackReport(digest, dayStr) {
     return '自己';
   };
 
-  // ---- 人名隐私泛化：真实姓名 → 稳定代号（同事甲/乙…），同一人代号恒定 ----
-  // 收集当天出现的所有真实人名：对接人(sender) + 任务文本里「回复/告知/联系+名字」。
-  const names = new Set();
-  const allRaw = [
-    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender })),
-    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
-    ...digest.openMsg.map((x) => ({ t: x.task, who: x.sender })),
-    ...digest.openManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
-  ];
-  const NOT_NAME = /^(她|他|对方|大家|客户|群|同事|一下|这个|那个|情况|事项|事情|说明|确认|内容|问题|方案|视频|字幕|图片|音频|文件|需求|会员|机器|背景|底色|素材|颜色|格式|进展|做法|平台|工具|链接|自己)$/;
-  for (const x of allRaw) {
-    if (x.who && x.who !== '未知' && x.who !== '自己' && !NOT_NAME.test(x.who)) names.add(String(x.who).trim());
-    const t = clean(x.t);
-    const re = /(?:回复|告知|通知|联系|找|催|发给)([\u4e00-\u9fa5]{2,3})(?=[，。、；\s]|$)/g;
-    let m;
-    while ((m = re.exec(t))) {
-      const n = m[1].trim();
-      if (!NOT_NAME.test(n)) names.add(n);
-    }
-  }
-  const CODE = '甲乙丙丁戊己庚辛壬癸';
-  const codeFor = (name) => {
-    let h = 0;
-    for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-    return `同事${CODE[h % CODE.length]}`;
-  };
-  const mask = (text) => {
-    let s = String(text || '');
-    for (const n of [...names].sort((a, b) => b.length - a.length)) {
-      if (n.length >= 2) s = s.split(n).join(codeFor(n));
-    }
-    return s;
-  };
+  // 说明：运行时日报正常显示真实人名（本地私密使用）。
+  // 隐私要求只针对上传到 GitHub 的公开文件——那一层已在源码/配置/文档里脱敏，
+  // 不影响本地运行时展示。
 
   /**
    * 把 [{t,who}] 归纳成一段：按对接人分组、去重、每组限几条、总量封顶。
@@ -324,7 +294,7 @@ export function buildFallbackReport(digest, dayStr) {
       const key = t.replace(/\s/g, '');
       if (seen.has(key)) continue;
       seen.add(key);
-      uniq.push({ t: mask(t), who: x.who && x.who !== '未知' ? mask(x.who) : '' });
+      uniq.push({ t, who: x.who && x.who !== '未知' ? x.who : '' });
     }
     const total = uniq.length;
     if (!total) return { para: '无', total: 0 };
