@@ -88,7 +88,7 @@ const NODE_EXE = process.execPath;
 const KEEP_DIRS = ['src', 'public', 'assets'];
 const KEEP_FILES = [
   'launcher.mjs', 'setup.mjs', 'desktop.mjs', 'daemon.mjs',
-  'package.json', 'config.json', '使用说明.txt',
+  'package.json', 'config.json', '使用说明.txt', 'stop-workbench.cmd',
 ];
 
 function mb(b) {

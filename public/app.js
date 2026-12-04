@@ -376,12 +376,14 @@ async function renderTasks() {
   const list = $('#list');
   const empty = $('#empty');
   $('#loadMoreWrap').hidden = true;
-  updateViewHead();
 
   try {
     const r = await api('/api/tasks?limit=500');
     state.tasks = r.items;
     state.board = r.board || { todo: [], doing: [], done: [] };
+    state.topicCount = r.grouped ? (r.topicCount || 0) : 0;
+    // 数据到手后再更新标题，否则会先显示 0 条
+    updateViewHead();
 
     list.hidden = false;
     empty.hidden = true;
@@ -410,8 +412,89 @@ async function renderTasks() {
   }
 }
 
-/** 单个块状任务卡 */
+/** 单个块状任务卡（兼容「事项组」与「单条任务」两种形态） */
 function boardCardHtml(t, colKey) {
+  // 事项组：由后端 groupByTopic 归并，含 members/count/senders
+  if (Array.isArray(t.members) && t.members.length) return topicCardHtml(t, colKey);
+  return singleCardHtml(t, colKey);
+}
+
+/** 事项卡片：一件事一张卡，展开可看该事项下的多条沟通 */
+function topicCardHtml(g, colKey) {
+  const isDone = colKey === 'done' || g.status === 'done';
+  const prio = safePrio(g.priority) || 'medium';
+  const prioLabel = { high: '高', medium: '中', low: '低' }[prio] || '';
+  const prioClass = `prio-${prio}`;
+  const who = (g.senders || []).filter(Boolean);
+  const whoText = who.slice(0, 3).join('、') + (who.length > 3 ? ` 等${who.length}人` : '');
+  const multi = g.count > 1;
+
+  const srcBadges = (() => {
+    const kinds = new Set();
+    for (const m of g.members) kinds.add(safeKind(m.kind));
+    const out = [];
+    if (kinds.has('at')) out.push('<span class="src-badge at">群@</span>');
+    if (kinds.has('dm')) out.push('<span class="src-badge dm">私聊</span>');
+    if (kinds.has('out')) out.push('<span class="src-badge manual">我发的</span>');
+    if (kinds.has('manual')) out.push('<span class="src-badge manual">手动</span>');
+    return out.join('');
+  })();
+
+  // 展开明细：每条沟通一行，标出它的状态
+  const detail = multi
+    ? `<div class="topic-members" hidden>
+         ${g.members.map((m) => {
+           const st = m.boardStatus || 'todo';
+           const stLabel = { todo: '待完成', doing: '处理中', done: '已完成' }[st] || st;
+           const when = m.eventTime ? timeAgo(m.eventTime) : '';
+           const who1 = m.sender ? `<b>${esc(m.sender)}</b> ` : '';
+           return `<div class="topic-member" data-ref="${esc(m.id)}">
+             <span class="tm-state tm-${esc(st)}">${stLabel}</span>
+             <span class="tm-text">${who1}${esc(String(m.title || '').slice(0, 80))}</span>
+             <span class="tm-time">${when}</span>
+           </div>`;
+         }).join('')}
+       </div>`
+    : '';
+
+  return `
+  <article class="board-card topic-card ${prioClass} ${isDone ? 'is-done' : ''}"
+           data-ref="${esc(g.members[0].id)}" data-topic="${esc(g.key || '')}" draggable="true">
+    <div class="board-card-top">
+      <span class="board-prio ${prioClass}" title="优先级">${prioLabel}</span>
+      <span class="board-card-title">${esc(g.title || '事项')}</span>
+    </div>
+
+    <div class="topic-meta">
+      ${multi ? `<span class="topic-count">${g.count} 条沟通</span>` : ''}
+      ${whoText ? `<span class="topic-who">${esc(whoText)}</span>` : ''}
+    </div>
+
+    <div class="board-card-tags">
+      ${g.due ? `<span class="tag due">${esc(g.due)}</span>` : ''}
+      ${g.category ? `<span class="tag cat">${esc(g.category)}</span>` : ''}
+    </div>
+
+    ${detail}
+
+    <div class="board-card-foot">
+      <span class="board-card-src">${srcBadges}</span>
+      ${multi ? `<button class="topic-toggle" data-expand="1">展开 ${g.count} 条</button>` : ''}
+      <span class="board-card-time">${timeAgo(g.latestTime)}</span>
+    </div>
+
+    <div class="board-card-actions">
+      ${!isDone
+        ? `<button class="board-act primary" data-move="${colKey === 'todo' ? 'doing' : 'done'}">${colKey === 'todo' ? '开始' : '完成'}</button>`
+        : `<button class="board-act" data-move="doing">退回</button>`}
+      ${multi ? `<button class="board-act ghost" data-move-group="done" title="该事项全部标记完成">整件完成</button>` : ''}
+      <button class="board-act ghost" data-detail="1" title="详情">详情</button>
+    </div>
+  </article>`;
+}
+
+/** 单条任务卡片（未被归并的任务） */
+function singleCardHtml(t, colKey) {
   const s = t.summary || {};
   const prio = safePrio(s.priority) || 'medium';
   const kind = safeKind(t.kind);
@@ -556,6 +639,33 @@ function bindBoard() {
         e.stopPropagation();
         await moveTask(ref, btn.dataset.move);
       });
+    });
+
+    // 事项卡：展开/收起该事项下的多条沟通
+    card.querySelector('[data-expand]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const box = card.querySelector('.topic-members');
+      if (!box) return;
+      box.hidden = !box.hidden;
+      e.currentTarget.textContent = box.hidden
+        ? `展开 ${card.querySelectorAll('.topic-member').length} 条`
+        : '收起';
+    });
+
+    // 事项卡：整件完成（把组内所有条目一起置为完成）
+    card.querySelector('[data-move-group]')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const ids = [...card.querySelectorAll('.topic-member')].map((el) => el.dataset.ref).filter(Boolean);
+      const list = ids.length ? ids : [ref];
+      if (!confirm(`把这件事的 ${list.length} 条沟通全部标记为已完成？`)) return;
+      for (const id of list) {
+        try {
+          await api('/api/tasks/status', { method: 'POST', body: JSON.stringify({ ref: id, status: 'done' }) });
+        } catch {}
+      }
+      toast('整件已标记完成', 'ok');
+      await renderTasks();
+      loadStats();
     });
 
     card.querySelector('[data-detail]')?.addEventListener('click', (e) => {
@@ -1702,7 +1812,16 @@ const VIEWS = {
 function updateViewHead() {
   const v = VIEWS[state.view] || VIEWS.inbox;
   $('#viewTitle').textContent = v.title;
-  const n = state.view === 'tasks' ? state.stats?.tasks ?? 0 : state.total;
+  if (state.view === 'tasks') {
+    // 看板按事项归并：显示「N 个事项」而不是原始消息条数
+    const topics = state.topicCount;
+    const raw = state.tasks?.length ?? 0;
+    $('#viewSub').textContent = topics
+      ? `${v.sub} · ${topics} 个事项（归并自 ${raw} 条消息）`
+      : `${v.sub} · ${raw} 条`;
+    return;
+  }
+  const n = state.total;
   $('#viewSub').textContent = `${v.sub} · ${n} 条`;
 }
 

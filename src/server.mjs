@@ -18,6 +18,7 @@ import { replyToTask } from './send.mjs';
 import { VERSION } from './version.mjs';
 import { checkUpdate, downloadUpdate, installUpdate, readUpdateState, writeUpdateState } from './update.mjs';
 import { getUsage, ERROR_HINTS, probeChannels, chat, testProxy } from './llm.mjs';
+import { groupByTopic } from './topics.mjs';
 import { checkLogin, loginWithDevice, logout, getLoginState, loginBus, resetLoginState, cleanupStaleLocks } from './login.mjs';
 import { randomBytes } from 'node:crypto';
 
@@ -382,7 +383,29 @@ async function handleApi(req, res, urlObj) {
       const st = db.BOARD_STATUSES.includes(it.boardStatus) ? it.boardStatus : 'todo';
       board[st].push(it);
     }
-    return json(res, 200, { items, board, total: items.length });
+
+    // 事项归并：把聊同一件事的多条任务合成一个事项，避免看板一张卡一条消息太零碎
+    const wantGroups = q.get('grouped') !== '0';
+    let topics = [];
+    if (wantGroups) {
+      topics = groupByTopic(items);
+      // 归并后重新分桶（用事项组的状态）
+      board.todo = [];
+      board.doing = [];
+      board.done = [];
+      for (const g of topics) {
+        const st = db.BOARD_STATUSES.includes(g.status) ? g.status : 'todo';
+        board[st].push(g);
+      }
+    }
+
+    return json(res, 200, {
+      items,
+      board,
+      total: items.length,
+      grouped: wantGroups,
+      topicCount: wantGroups ? topics.length : items.length,
+    });
   }
 
   // ---- 任务状态流转（拖拽 / 点击） ----

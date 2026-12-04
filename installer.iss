@@ -4,7 +4,7 @@
 ; ============================================================
 
 #define AppName "钉钉智能工作台"
-#define AppVersion "1.0.12"
+#define AppVersion "1.0.13"
 #define AppPublisher "内部工具"
 #define AppId "{{8F3A2C1D-7B4E-4A9C-B2D5-6E1F8A3C5D7B}"
 
@@ -81,7 +81,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\runtime\node.exe"; Parameters
 Filename: "{app}\runtime\node.exe"; Parameters: """{app}\launcher.mjs"""; WorkingDir: "{app}"; Description: "立即启动 {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{cmd}"; Parameters: "/c taskkill /F /IM node.exe /T 2>nul"; Flags: runhidden; RunOnceId: "KillProcs"
+; 只结束本程序自己的服务进程与窗口进程，绝不能用 taskkill /IM node.exe 误杀用户机器上其他 Node 程序
+Filename: "{app}\stop-workbench.cmd"; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "StopWorkbench"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\data\app-profile"
@@ -111,6 +112,20 @@ begin
       mbConfirmation, MB_YESNO) = IDNO then
       Result := False;
   end;
+end;
+
+// 安装前：停掉正在运行的旧服务与旧窗口，避免文件占用 / 端口占用 / profile 锁残留
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  StopScript: String;
+  ExecResult: Integer;
+begin
+  Result := '';
+  StopScript := ExpandConstant('{app}\stop-workbench.cmd');
+  if FileExists(StopScript) then
+    Exec(ExpandConstant('{cmd}'), '/c "' + StopScript + '"', '', SW_HIDE,
+      ewWaitUntilTerminated, ExecResult);
+  Result := '';
 end;
 
 // 安装后自检：关键文件是否被拦截

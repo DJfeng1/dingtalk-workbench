@@ -295,6 +295,87 @@
   box-shadow: inset 0 0 0 2px rgba(0,122,255,.35);
 }
 
+/* ---------- 事项卡片（同一件事归并成一张卡） ---------- */
+.topic-card .board-card-title { font-size: 14px; }
+.topic-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.topic-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 7px;
+  border-radius: 7px;
+  font-weight: 620;
+  font-size: 11px;
+  color: var(--brand);
+  background: rgba(0,122,255,.1);
+}
+[data-theme="dark"] .topic-count { background: rgba(10,132,255,.18); color: #409cff; }
+.topic-who { color: var(--text-3); }
+
+/* 展开后的沟通明细 */
+.topic-members {
+  margin-top: 9px;
+  border-radius: 11px;
+  background: var(--bg-soft);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.topic-member {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  transition: background .16s var(--ease);
+}
+.topic-member:hover { background: var(--bg-hover); }
+.tm-state {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 620;
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.tm-state.tm-todo { background: rgba(142,142,147,.16); color: var(--text-2); }
+.tm-state.tm-doing { background: rgba(255,149,0,.16); color: #c47300; }
+.tm-state.tm-done { background: rgba(52,199,89,.16); color: #248a3d; }
+[data-theme="dark"] .tm-state.tm-doing { color: #ffb340; }
+[data-theme="dark"] .tm-state.tm-done { color: #4cd964; }
+.tm-text { flex: 1; min-width: 0; color: var(--text); word-break: break-word; }
+.tm-text b { font-weight: 620; color: var(--text-2); margin-right: 2px; }
+.tm-time { flex: 0 0 auto; color: var(--text-3); font-size: 10.5px; white-space: nowrap; }
+
+/* 展开 / 收起按钮 */
+.topic-toggle {
+  border: none;
+  background: transparent;
+  color: var(--brand);
+  font-size: 11.5px;
+  font-weight: 580;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+  transition: background .16s var(--ease);
+}
+.topic-toggle:hover { background: var(--brand-soft); }
+
+/* 已完成事项卡整体淡化 */
+.topic-card.is-done { opacity: .74; }
+.topic-card.is-done .board-card-title { text-decoration: none; color: var(--text-2); }
+
 /* ---------- 通用按钮精修 ---------- */
 .primary-btn {
   border-radius: 10px;
