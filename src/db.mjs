@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PATHS } from './config.mjs';
+import { isTrivialMessage } from './rules.mjs';
 
 let db = null;
 
@@ -218,6 +219,43 @@ export function initDb() {
         if (rest.length >= 4) { upd.run(c.id); n++; }
       }
       db.prepare("INSERT INTO meta(key,value) VALUES('restore_at_v1',?)").run(String(n));
+    }
+  } catch {}
+
+  // 一次性修复：任务标题里带媒体占位（「[图片]xxx」）或纯知会兜底出来的假任务，
+  // 重置为 pending 让规则引擎用新逻辑重新判定（新逻辑会剥掉占位符再分类）。
+  try {
+    const done3 = db.prepare("SELECT value FROM meta WHERE key='reclass_media_v1'").get();
+    if (!done3) {
+      const r = db.prepare(
+        `UPDATE summaries SET status='pending', task=NULL, brief=NULL, error=NULL, attempts=0
+          WHERE status='done'
+            AND ( task LIKE '[图片]%' OR task LIKE '[视频]%' OR task LIKE '[文件]%' OR task LIKE '[语音]%'
+                  OR task LIKE '%[图片]%' )`
+      ).run();
+      db.prepare("INSERT INTO meta(key,value) VALUES('reclass_media_v1',?)").run(String(r.changes || 0));
+    }
+  } catch {}
+
+  // 一次性整理：用当前最新规则复核所有已生成任务的消息，
+  // 闲聊/纯标点/纯媒体/吐槽类的一律从看板和日报移除（历史脏数据兜底清理）。
+  try {
+    const done4 = db.prepare("SELECT value FROM meta WHERE key='recheck_trivial_v3'").get();
+    if (!done4) {
+      const cand = db.prepare(
+        `SELECT s.message_id AS id, m.content
+           FROM summaries s JOIN messages m ON m.id = s.message_id
+          WHERE s.status='done' AND s.task IS NOT NULL AND s.task != '' AND m.archived=0`
+      ).all();
+      const kill = db.prepare(
+        `UPDATE summaries SET status='skipped', task=NULL, brief=NULL, error='trivial:规则复核清理'
+          WHERE message_id = ?`
+      );
+      let n = 0;
+      for (const c of cand) {
+        if (isTrivialMessage(c.content)) { kill.run(c.id); n++; }
+      }
+      db.prepare("INSERT INTO meta(key,value) VALUES('recheck_trivial_v3',?)").run(String(n));
     }
   } catch {}
 

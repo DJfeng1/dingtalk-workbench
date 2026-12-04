@@ -174,9 +174,13 @@ export function analyzeByRules(msg) {
   const content = String(msg.content || '').trim();
   const sender = String(msg.sender || '未知');
 
-  // 清理 @ 标记
+  // 清理 @ 标记；同时剥掉媒体占位符——否则「[图片]」里的"图片"二字
+  // 会误命中「素材交付」分类，把纯知会消息兜底成任务卡
   const clean = content.replace(/@[^\s@]+\s*/g, '').trim();
-  const text = clean || content;
+  const text = (clean || content)
+    .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   // ---- 噪声判断：闲聊 / 无实质内容，直接不生成任务 ----
   if (isTrivialMessage(content)) {
