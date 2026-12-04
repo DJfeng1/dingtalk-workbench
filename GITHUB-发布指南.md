@@ -25,13 +25,13 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（已完成 ✅ v1.0.8，最新）
+## 二、发布安装包（已完成 ✅ v1.0.9，最新）
 
-最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.8**
-附件：`DingTalkWorkbench-Setup-v1.0.8.exe`（56.7 MB）
-（历史版本：v1.0.7 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.7 、v1.0.6 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6 、v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
+最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.9**
+附件：`DingTalkWorkbench-Setup-v1.0.9.exe`（56.7 MB）
+（历史版本：v1.0.8 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.8 、v1.0.7 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.7 、v1.0.6 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6 、v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
 
-**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.8 升级提示，点一下即可静默安装。
+**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.9 升级提示，点一下即可静默安装。
 
 以后发新版：
 1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
@@ -42,11 +42,9 @@ git push
 
 ## 三、开启在线升级推送（关键）
 
-客户端升级功能已内置，只需让配置文件指向你的仓库：
-
-1. 用户打开工作台 → 设置 → 「在线升级」区
-2. 升级来源选 `github`，仓库填 `DJfeng1/dingtalk-workbench`
-3. 打开「自动检查更新」，保存
+客户端升级功能已内置，官方仓库地址已写进程序默认值，**无需任何配置**：
+- v1.0.9 起：配置里没填仓库也能直接收到升级推送（内置官方仓库兜底），老版本升级到 1.0.9 后同样开箱即用
+- 也可在设置 → 「在线升级」区手动改仓库（升级来源选 `github`，仓库填 `DJfeng1/dingtalk-workbench`）并打开「自动检查更新」
 
 之后：
 - 工作台启动 8 秒后自动检查一次，之后每 2 小时检查
@@ -74,7 +72,11 @@ git push
 
 ## 六、本次新增功能一览
 
-**v1.0.8（最新）**
+**v1.0.9（最新）**
+- **修复在线升级卡死**：老版本（配置里没有仓库地址的）升级到 1.0.9 后也能直接收到升级推送，不再卡在红色「未配置仓库」提示
+- 升级模块内置官方仓库兜底：任何版本点「检查更新」都能正常工作，无需手动配置仓库
+
+**v1.0.8**
 - **日报按事项汇报**：同一件事的多条沟通归并为一条事项，标题=事项名、括号=对接人、正文=汇报口吻的进展，不再堆砌聊天原话
 - **事项智能归类**：内置事项词典（墨盒视频、印彩呈底色、字幕调整、素材查找等），一件一条清晰列出
 
