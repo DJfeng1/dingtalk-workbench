@@ -321,26 +321,56 @@
 [data-theme="dark"] .topic-count { background: rgba(10,132,255,.18); color: #409cff; }
 .topic-who { color: var(--text-3); }
 
-/* 展开后的沟通明细 */
+/* 展开后的沟通明细：按对接人分块 */
 .topic-members {
   margin-top: 9px;
   border-radius: 11px;
   background: var(--bg-soft);
-  padding: 4px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+/* 单个对接人的分组 */
+.tm-person {
+  border-radius: 9px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.tm-person-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: rgba(0,122,255,.055);
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="dark"] .tm-person-head { background: rgba(10,132,255,.1); }
+.tm-person-name {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: -.1px;
+}
+.tm-person-count {
+  font-size: 10.5px;
+  color: var(--text-3);
+  margin-left: auto;
 }
 .topic-member {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  padding: 6px 7px;
-  border-radius: 8px;
+  padding: 6px 9px;
   font-size: 11.5px;
   line-height: 1.5;
   transition: background .16s var(--ease);
+  border-bottom: 1px solid var(--border);
 }
+.topic-member:last-child { border-bottom: none; }
 .topic-member:hover { background: var(--bg-hover); }
 .tm-state {
   flex: 0 0 auto;

@@ -141,12 +141,16 @@ export function initDb() {
   // 一次性迁移：清理历史「闲聊 / 纯信息通知」被误判成任务的摘要。
   // 老版本会把「哈哈哈」「在路上」「链接」等硬凑成 task 塞进看板和日报。
   // 用 meta 标记保证只跑一次，之后新消息由 summarizer 源头的 isTrivialMessage 拦截。
+  //
+  // 注意：只对「群@我的真实工作通知」保留，不能按类别一刀切——
+  // 「明天上午9:30从这里出发」这类是有效工作通知，之前被误删过。
   try {
     const done = db.prepare("SELECT value FROM meta WHERE key='purge_trivial_v1'").get();
     if (!done) {
       const r = db.prepare(
         `UPDATE summaries SET status='skipped', task=NULL, brief=NULL, error='trivial:历史闲聊清理'
-          WHERE status='done' AND category IN ('闲聊','信息通知')`
+          WHERE status='done' AND category IN ('闲聊','信息通知')
+            AND message_id NOT IN (SELECT id FROM messages WHERE kind='at')`
       ).run();
       db.prepare("INSERT INTO meta(key,value) VALUES('purge_trivial_v1',?)").run(String(r.changes || 0));
     }
@@ -170,11 +174,13 @@ export function initDb() {
         upd.run(c, r.id);
       }
       // 2) 连锁：仍判为闲聊的摘要（标题是纯占位/吐槽）→ skipped
+      //    同样不碰群@我的消息：群@基本是真实工作通知，不能按类别一刀切
       const sum = db.prepare(
         `UPDATE summaries SET status='skipped', task=NULL, brief=NULL, error='trivial:吐槽闲聊清理'
           WHERE status='done'
             AND ( task LIKE '%??%' OR task LIKE '%mediaId%'
-                  OR category='闲聊'
+                  OR ( category='闲聊'
+                       AND message_id NOT IN (SELECT id FROM messages WHERE kind='at') )
                   OR task IN (SELECT task FROM summaries WHERE task IS NOT NULL AND
                      (task LIKE '%土土的%' OR task LIKE '%跟想象%' OR task LIKE '%就这样子吧%'
                       OR task LIKE '%就我做的%' OR task LIKE '%算了吧%' OR task LIKE '%随便%')) )`
@@ -182,6 +188,39 @@ export function initDb() {
       db.prepare("INSERT INTO meta(key,value) VALUES('purge_trivial_v2',?)").run(String((sum.changes || 0)));
     }
   } catch {}
+
+  // 一次性修复：早期迁移按「类别=闲聊/信息通知」一刀切，误伤了群@我的真实工作消息
+  // （例如「明天上午9:30从这里出发」「已更新，请知悉安排」）。
+  // 这里把群@类里被误 skip 的消息恢复成 pending，让 summarizer 用新规则重新判定。
+  // 注意：「[图片] + 文字」是带诉求的工作消息，不能因为开头是 [图片] 就排除；
+  //       只排除「纯媒体」（剥掉媒体占位和 @ 后什么都不剩）。
+  try {
+    const fixed = db.prepare("SELECT value FROM meta WHERE key='restore_at_v1'").get();
+    if (!fixed) {
+      const candidates = db.prepare(
+        `SELECT s.message_id AS id, m.content
+           FROM summaries s JOIN messages m ON m.id = s.message_id
+          WHERE s.status='skipped' AND s.error LIKE 'trivial:%'
+            AND m.kind='at' AND m.archived=0`
+      ).all();
+      const upd = db.prepare(
+        `UPDATE summaries SET status='pending', task=NULL, brief=NULL, error=NULL, attempts=0
+          WHERE message_id = ?`
+      );
+      let n = 0;
+      for (const c of candidates) {
+        // 剥掉 @ 与媒体占位后仍有实质文字 → 是工作消息，恢复
+        const rest = String(c.content || '')
+          .replace(/@[^\s@]+\s*/g, '')
+          .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
+          .replace(/\s+/g, '')
+          .trim();
+        if (rest.length >= 4) { upd.run(c.id); n++; }
+      }
+      db.prepare("INSERT INTO meta(key,value) VALUES('restore_at_v1',?)").run(String(n));
+    }
+  } catch {}
+
   return db;
 }
 

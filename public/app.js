@@ -455,23 +455,45 @@ function topicCardHtml(g, colKey) {
     displayTitle = `${who0} 发来${kindWord}`;
   }
 
-  // 展开明细：每条沟通一行，标出它的状态
+  // 展开明细：按对接人分组，每人一组，避免不同人的话混在一起
   const detail = multi
-    ? `<div class="topic-members" hidden>
-         ${g.members.map((m) => {
-           const st = m.boardStatus || 'todo';
-           const stLabel = { todo: '待完成', doing: '处理中', done: '已完成' }[st] || st;
-           const when = m.eventTime ? timeAgo(m.eventTime) : '';
-           const who1 = m.sender ? `<b>${esc(m.sender)}</b> ` : '';
-           const mt = String(m.title || '').replace(/\[(图片|语音|视频|文件)(\s*×\d+)?\]/g, ' ').replace(/\s+/g, ' ').trim();
-           const mText = mt || `发来${String(m.title || '').replace(/[\[\]]/g, '') || '消息'}`;
-           return `<div class="topic-member" data-ref="${esc(m.id)}">
-             <span class="tm-state tm-${esc(st)}">${stLabel}</span>
-             <span class="tm-text">${who1}${esc(mText.slice(0, 80))}</span>
-             <span class="tm-time">${when}</span>
-           </div>`;
-         }).join('')}
-       </div>`
+    ? (() => {
+        const byPerson = new Map();
+        for (const m of g.members) {
+          const person = String(m.sender || '我').trim() || '我';
+          if (!byPerson.has(person)) byPerson.set(person, []);
+          byPerson.get(person).push(m);
+        }
+        // 人少的组靠后不必要，这里按组内条数降序，条数多的对接人排前面
+        const groups = [...byPerson.entries()].sort((a, b) => b[1].length - a[1].length);
+
+        const blocks = groups.map(([person, list]) => {
+          const rows = list.map((m) => {
+            const st = m.boardStatus || 'todo';
+            const stLabel = { todo: '待完成', doing: '处理中', done: '已完成' }[st] || st;
+            const when = m.eventTime ? timeAgo(m.eventTime) : '';
+            const mt = String(m.title || '')
+              .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            const mText = mt || `发来${String(m.title || '').replace(/[\[\]]/g, '') || '消息'}`;
+            return `<div class="topic-member" data-ref="${esc(m.id)}">
+              <span class="tm-state tm-${esc(st)}">${stLabel}</span>
+              <span class="tm-text">${esc(mText.slice(0, 80))}</span>
+              <span class="tm-time">${when}</span>
+            </div>`;
+          }).join('');
+          return `<div class="tm-person">
+            <div class="tm-person-head">
+              <span class="tm-person-name">${esc(person)}</span>
+              <span class="tm-person-count">${list.length} 条</span>
+            </div>
+            ${rows}
+          </div>`;
+        }).join('');
+
+        return `<div class="topic-members" hidden>${blocks}</div>`;
+      })()
     : '';
 
   return `
