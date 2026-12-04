@@ -1,0 +1,125 @@
+{
+  "server": {
+    "port": 17653,
+    "host": "127.0.0.1"
+  },
+  "collector": {
+    "enabled": true,
+    "watchAtMe": true,
+    "watchDirect": true,
+    "dwsPath": "",
+    "autoRestart": true,
+    "restartDelayMs": 4000,
+    "backfillOnStart": true,
+    "backfillHours": 72,
+    "backfillIntervalMin": 30
+  },
+  "summarizer": {
+    "enabled": true,
+    "channels": [
+      "rules"
+    ],
+    "intern": {
+      "apiKey": "",
+      "baseUrl": "https://discovery-api.intern-ai.org.cn/v1",
+      "model": "deepseek-v4.1-flash-1017",
+      "fallbackModels": [
+        "glm-5.3",
+        "qwen3.8-27b"
+      ],
+      "timeoutMs": 90000
+    },
+    "baichuan": {
+      "apiKeys": [],
+      "baseUrl": "https://api.baichuan-ai.com/v1",
+      "model": "Baichuan4-Turbo",
+      "fallbackModels": [
+        "Baichuan4-Air",
+        "Baichuan4"
+      ],
+      "timeoutMs": 60000
+    },
+    "proxy": "",
+    "doubao": {
+      "apiKey": "",
+      "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+      "model": "",
+      "timeoutMs": 90000
+    },
+    "deepseek": {
+      "apiKey": "",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "timeoutMs": 90000
+    },
+    "bailian": {
+      "apiKey": "",
+      "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "qwen-plus",
+      "timeoutMs": 60000
+    },
+    "provider": "deepseek",
+    "baseUrl": "https://api.deepseek.com/v1",
+    "apiKey": "",
+    "model": "deepseek-chat",
+    "fallbackModels": [],
+    "temperature": 0.2,
+    "maxTokens": 700,
+    "timeoutMs": 60000,
+    "concurrency": 3,
+    "maxAttempts": 3,
+    "ruleFallback": true,
+    "promptExtra": "",
+    "maxInputChars": 3000
+  },
+  "media": {
+    "enabled": true,
+    "download": false,
+    "ocrCommand": "",
+    "sttCommand": "",
+    "maxChars": 500
+  },
+  "reminder": {
+    "enabled": true,
+    "beforeDueMin": 30,
+    "pollMs": 60000
+  },
+  "filters": {
+    "ignoreSenders": [],
+    "ignoreConversations": [],
+    "ignoreKeywords": [],
+    "includeKeywords": [],
+    "minContentLength": 2
+  },
+  "report": {
+    "autoDaily": true,
+    "dailyTime": {
+      "hour": 17,
+      "minute": 30
+    },
+    "autoWeekly": true,
+    "weeklyDay": 5,
+    "weeklyTime": {
+      "hour": 18,
+      "minute": 0
+    }
+  },
+  "updates": {
+    "autoCheck": true,
+    "checkIntervalMin": 120,
+    "source": "github",
+    "repo": "",
+    "manifestUrl": "",
+    "proxy": ""
+  },
+  "ui": {
+    "title": "钉钉智能工作台",
+    "theme": "auto",
+    "pollMs": 15000,
+    "desktopNotify": true,
+    "soundNotify": false,
+    "expandByDefault": false,
+    "pageSize": 40,
+    "ownerName": ""
+  }
+}

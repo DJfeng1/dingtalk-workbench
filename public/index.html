@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>钉钉智能工作台</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ 顶部栏 ============ -->
+  <header class="topbar">
+    <button class="menu-btn" id="btnMenu" title="菜单">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="brand">
+      <div class="brand-mark">🧭</div>
+      <div class="brand-text">
+        <h1 id="appTitle">钉钉智能工作台</h1>
+        <span class="brand-sub">谁找我了 · 找我干什么 · 什么任务</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" class="icon"><path d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索人、群、内容、任务…  ( / 聚焦)" autocomplete="off">
+        <kbd id="searchKbd">/</kbd>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span class="usage-badge" id="aiUsage" hidden></span>
+      <div class="status-chip" id="statusChip" title="采集状态">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">连接中…</span>
+      </div>
+      <button class="icon-btn" id="btnRefresh" title="刷新">
+        <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings" title="设置">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 004.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 3.6a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 8v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ 主体 ============ -->
+  <div class="login-banner" id="loginBanner" hidden>
+    <span id="loginBannerText">⚠️ 钉钉未登录，收不到消息</span>
+    <button class="banner-btn" id="btnLoginFromBanner">立即登录</button>
+    <button class="banner-btn ghost" id="btnRecheckLogin">重新检测</button>
+  </div>
+
+  <div class="body">
+
+    <div class="side-mask" id="sideMask" hidden></div>
+
+    <!-- 左侧栏 -->
+    <aside class="sidebar" id="sidebar">
+      <nav class="nav">
+        <button class="nav-item active" data-view="inbox">
+          <span class="nav-icon">📥</span><span>全部消息</span><span class="nav-count" id="cAll">0</span>
+        </button>
+        <button class="nav-item" data-view="at">
+          <span class="nav-icon">📣</span><span>群里@我</span><span class="nav-count" id="cAt">0</span>
+        </button>
+        <button class="nav-item" data-view="dm">
+          <span class="nav-icon">💬</span><span>私聊我</span><span class="nav-count" id="cDm">0</span>
+        </button>
+        <button class="nav-item" data-view="tasks">
+          <span class="nav-icon">✅</span><span>任务看板</span><span class="nav-count" id="cTasks">0</span>
+        </button>
+        <button class="nav-item" data-view="high">
+          <span class="nav-icon">🔥</span><span>高优先级</span><span class="nav-count hot" id="cHigh">0</span>
+        </button>
+        <button class="nav-item" data-view="starred">
+          <span class="nav-icon">⭐</span><span>我标星的</span><span class="nav-count" id="cStar">0</span>
+        </button>
+        <button class="nav-item" data-view="out">
+          <span class="nav-icon">📤</span><span>我发出的</span><span class="nav-count" id="cOut">0</span>
+        </button>
+
+        <div class="nav-sep"></div>
+
+        <button class="nav-item" id="btnOpenLog">
+          <span class="nav-icon">📝</span><span>操作日志</span>
+        </button>
+        <button class="nav-item" id="btnOpenReport">
+          <span class="nav-icon">📊</span><span>工作日报</span>
+        </button>
+        <button class="nav-item" id="btnOpenWeekly">
+          <span class="nav-icon">🗓️</span><span>工作周报</span>
+        </button>
+        <button class="nav-item" id="btnExportCsv">
+          <span class="nav-icon">⬇️</span><span>导出数据</span>
+        </button>
+        <button class="nav-item" id="btnCheckUpdate">
+          <span class="nav-icon">⬆️</span><span>检查更新</span><span class="nav-count" id="cVersion" style="font-size:10px">v1.0.3</span>
+        </button>
+      </nav>
+
+      <div class="side-section">
+        <div class="side-title">今天</div>
+        <div class="stat-row">
+          <div class="stat">
+            <div class="stat-num" id="sTodayAt">0</div>
+            <div class="stat-label">@我</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num" id="sTodayDm">0</div>
+            <div class="stat-label">私聊</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num" id="sTasks">0</div>
+            <div class="stat-label">任务</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-title">最近 7 天找我最多</div>
+        <div class="senders" id="topSenders"></div>
+      </div>
+
+      <div class="side-section">
+        <div class="side-title">消息类型分布</div>
+        <div class="cats" id="categories"></div>
+      </div>
+
+      <div class="side-footer">
+        <button class="ghost-btn" id="btnBackfill">补拉历史消息</button>
+        <button class="ghost-btn" id="btnToggleCollector">暂停采集</button>
+      </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main" id="main">
+      <div class="main-head">
+        <div class="main-head-left">
+          <h2 id="viewTitle">全部消息</h2>
+          <span class="muted" id="viewSub"></span>
+        </div>
+        <div class="main-head-right">
+          <button class="primary-btn" id="btnNewTask" hidden>+ 新建任务</button>
+          <div class="seg" id="kindSeg">
+            <button data-kind="" class="active">全部</button>
+            <button data-kind="at">@我</button>
+            <button data-kind="dm">私聊</button>
+          </div>
+          <select id="sortSelect" class="select">
+            <option value="time">按时间</option>
+            <option value="priority">按优先级</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 消息卡片列表 -->
+      <div class="list" id="list"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-icon">🌙</div>
+        <h3>暂时没有消息</h3>
+        <p>工作台正在后台监听钉钉。<br>有人在群里 @你，或私聊你时，这里会自动出现。</p>
+        <button class="primary-btn" id="btnEmptyBackfill">手动补拉最近消息</button>
+      </div>
+      <div class="load-more-wrap" id="loadMoreWrap" hidden>
+        <button class="ghost-btn" id="btnLoadMore">加载更多</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ 登录弹窗 ============ -->
+  <div class="modal-mask" id="loginMask" hidden>
+    <div class="modal login-modal" id="loginModal">
+      <div class="modal-head">
+        <h3 id="loginTitle">登录钉钉</h3>
+        <button class="icon-btn" id="btnCloseLogin" hidden>
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="loginBody"></div>
+    </div>
+  </div>
+
+  <!-- ============ 侧滑面板（操作日志 / 日报） ============ -->
+  <div class="panel-mask" id="panelMask" hidden></div>
+  <aside class="panel-drawer" id="panelDrawer" hidden>
+    <div class="panel-head">
+      <h2 id="panelTitle">操作日志</h2>
+      <button class="icon-btn" id="btnClosePanel">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+  </aside>
+
+  <!-- ============ 设置抽屉 ============ -->
+  <div class="drawer-mask" id="drawerMask" hidden></div>
+  <aside class="drawer" id="drawer" hidden>
+    <div class="drawer-head">
+      <h2>设置</h2>
+      <button class="icon-btn" id="btnCloseDrawer">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-foot">
+      <button class="ghost-btn" id="btnResetConfig">恢复默认</button>
+      <button class="primary-btn" id="btnSaveConfig">保存设置</button>
+    </div>
+  </aside>
+
+  <!-- ============ 详情弹窗 ============ -->
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal" id="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">消息详情</h3>
+        <button class="icon-btn" id="btnCloseModal">
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+</div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

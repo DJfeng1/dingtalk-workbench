@@ -1,0 +1,21 @@
+{
+  "name": "dingtalk-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "钉钉智能工作台 — 谁找我了、找我干什么、什么任务，AI 自动总结并展示",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node --no-warnings src/index.mjs",
+    "dev": "node --no-warnings --watch src/index.mjs",
+    "daemon": "node daemon.mjs",
+    "desktop": "node desktop.mjs",
+    "build:exe": "node build-exe.mjs",
+    "build:exe:fast": "node build-exe.mjs --reuse",
+    "build:offline": "node build-offline.mjs",
+    "verify": "node verify-exe.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
