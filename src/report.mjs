@@ -288,37 +288,49 @@ export function buildFallbackReport(digest, dayStr) {
     groupBy = cfg.report?.groupBy === 'person' ? 'person' : 'category';
   } catch {}
 
-  // 来源标签：私聊 💬私聊 / 群@ 📣群名 / 手动 ✍️
-  const srcLabel = (x) => {
-    if (x.source === 'manual' || x.kind === 'manual') return '✍️手动';
-    if (x.kind === 'at') return `📣${x.conversation_name ? '「' + x.conversation_name + '」' : '群@'}`;
-    if (x.kind === 'dm') return '💬私聊';
-    return '其他来源';
+  // 事项主题词典：把聊同一件事的多条消息归并成一件汇报事项。
+  // 命中主题 = 一个事项；未命中则回退到工作类别。可在周边项目里按需增补词条。
+  const ITEM_TOPICS = [
+    { name: '墨盒品牌视频拍摄与剪辑', res: [/墨盒/, /162A/, /INK4U/, /产品展示/, /拍摄要求/, /拍摄过/] },
+    { name: '印彩呈视频底色处理', res: [/印彩呈/, /底色/, /白底/, /logo/i] },
+    { name: '视频字幕与细节调整', res: [/字幕/, /细节.*调整/, /细节调整/, /细节.*改/] },
+    { name: '素材查找与确认', res: [/素材网/, /素材/, /素材都/] },
+    { name: 'TB 需求撰写', res: [/TB/, /写需求/, /写个需求/] },
+    { name: '需求确认与暂缓', res: [/新需求/, /先不改/, /奇怪的需求/, /需求吗/] },
+    { name: '进度催办', res: [/催/, /尽量早/, /什么时候/, /进度/, /好了吗/] },
+  ];
+
+  // 把一句聊天原话客观化，用作汇报里的"进展"（去第一人称、语气词、疑问）
+  const phrase = (s) => String(s || '')
+    .replace(/^那(?=我|你|就)/, '')
+    .replace(/^(嗯|哈喽|你好|我看|我这边|我就)/, '')
+    .replace(/(吧|吗|呢|啊|哈|就行|就差不多了)[。！!~～\s]*$/g, '')
+    .replace(/^(我|你)(去|把|这边)?/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // 结论性打分：越像"定了/确认了"越靠前，作为该事项的汇报句
+  const verdictScore = (s) => {
+    let n = 0;
+    if (/确认|可以|没必要|不用|不需要|已|完成|定了|发群|就行|差不多了/.test(s)) n += 3;
+    if (/需要|要|做|改|调整|发|拍|剪/.test(s)) n += 1;
+    if (/[吗？?]/.test(s)) n -= 2;
+    return n + Math.min(6, String(s).length / 8);
   };
 
-  // 归类键：来源 + 工作类别/对接人，私聊和群@彻底分开
-  const keyOf = (x) => {
-    const base = (() => {
-      if (groupBy === 'person') return x.who && x.who !== '未知' ? x.who : '其他';
-      // category 模式：优先用已分类字段，其次按事项文字推断
-      if (x.category && x.category !== '闲聊' && x.category !== '信息通知') return x.category;
-      const t = x.t || '';
-      if (/翻译|语种|德法意西/.test(t)) return '翻译调整';
-      if (/视频|剪辑|拍摄|字幕|底色|包装|彩盒|海报|图片|素材/.test(t)) return '视频与素材';
-      if (/图片内容|核实|确认对方|回复/.test(t)) return '核对与回复';
-      if (/需求|方案|调整|改一下/.test(t)) return '需求对接';
-      if (/审批|签|审核/.test(t)) return '审批确认';
-      if (/催|进度|什么时候/.test(t)) return '进度催办';
-      return '其他事项';
-    })();
-    return `${srcLabel(x)} · ${base}`;
+  const topicOf = (x) => {
+    if (groupBy === 'person') return x.who && x.who !== '未知' ? x.who : '其他';
+    const t = x.t || '';
+    for (const tp of ITEM_TOPICS) if (tp.res.some((re) => re.test(t))) return tp.name;
+    if (x.category && x.category !== '闲聊' && x.category !== '信息通知') return x.category;
+    return '其他事项';
   };
 
   /**
-   * 把条目归纳成带编号的分组清单。
+   * 按事项归并成编号汇报清单：一件事一条，标题=事项名，括号=对接人，冒号后=汇报口吻的进展。
    * 返回 { lines: string[], total }
    */
-  const aggregate = (items, { maxGroups = 6, perGroup = 5, cap = 20 } = {}) => {
+  const aggregate = (items, { maxItems = 8 } = {}) => {
     const seen = new Set();
     const uniq = [];
     for (const x of items) {
@@ -331,9 +343,6 @@ export function buildFallbackReport(digest, dayStr) {
         t,
         who: x.who && x.who !== '未知' ? x.who : '',
         category: x.category || '',
-        kind: x.kind || (x.source === 'manual' ? 'manual' : ''),
-        conversation_name: x.conversation_name || '',
-        source: x.source || '',
       });
     }
     const total = uniq.length;
@@ -341,43 +350,44 @@ export function buildFallbackReport(digest, dayStr) {
 
     const groups = new Map();
     for (const x of uniq) {
-      const k = keyOf(x);
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(x);
+      const k = topicOf(x);
+      if (!groups.has(k)) groups.set(k, { who: new Set(), phrases: [], count: 0 });
+      const g = groups.get(k);
+      g.count += 1;
+      if (x.who) g.who.add(x.who);
+      g.phrases.push({ text: phrase(x.t), score: verdictScore(x.t) });
     }
 
     const lines = [];
     let n = 0;
-    let shown = 0;
-    // 组按条数从多到少排，重点在前
-    const sorted = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
-    for (const [name, xs] of sorted) {
-      if (lines.length >= maxGroups || shown >= cap) break;
-      const few = xs.slice(0, perGroup);
-      const itemsText = few.map((v) => v.t).join('、');
-      let extra = '';
-      if (xs.length > few.length) extra = ` 等 ${xs.length} 项`;
+    const sorted = [...groups.entries()].sort((a, b) => b[1].count - a[1].count);
+    for (const [name, g] of sorted) {
+      if (n >= maxItems) break;
+      const who = [...g.who].slice(0, 4).join('、');
+      const best = g.phrases.slice().sort((a, b) => b.score - a.score)
+        .slice(0, 2).map((p) => p.text).filter((p) => p && p !== name);
+      let detail = best.join('；');
+      if (g.count > best.length) detail += ` 等 ${g.count} 条相关沟通`;
       n += 1;
-      lines.push(`${n}. ${name}：${itemsText}${extra}。`);
-      shown += few.length;
+      lines.push(`${n}. ${name}${who ? `（${who}）` : ''}${detail ? `：${detail}。` : ''}`);
     }
     return { lines, total };
   };
 
   const doneAgg = aggregate([
-    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
-    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
+    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender, category: x.category })),
+    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x), category: x.category })),
   ]);
 
   const doingAgg = aggregate([
-    ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
-    ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
-  ], { maxGroups: 4, perGroup: 4, cap: 12 });
+    ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender, category: x.category })),
+    ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x), category: x.category })),
+  ], { maxItems: 4 });
 
   const todoAgg = aggregate([
-    ...digest.openMsg.filter((x) => x.board_status === 'todo').map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
-    ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
-  ], { maxGroups: 3, perGroup: 3, cap: 8 });
+    ...digest.openMsg.filter((x) => x.board_status === 'todo').map((x) => ({ t: x.task, who: x.sender, category: x.category })),
+    ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x), category: x.category })),
+  ], { maxItems: 3 });
 
   return [
     `【今日完成】\n${doneAgg.lines.join('\n')}`,

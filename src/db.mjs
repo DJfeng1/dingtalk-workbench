@@ -250,6 +250,11 @@ export function listMessages({ kind, limit = 40, offset = 0, search, since, star
     // 默认视图（全部/标星/高优先级）排除自发消息，避免污染"别人找我"的列表
     where.push("m.kind != 'out'");
   }
+  // 隐藏废话闲聊：被判定为 skipped（闲聊/信息通知）的消息不再进入列表
+  // 保留 s.status IS NULL（刚采集、尚未提炼的新消息），避免漏掉新内容
+  if (kind !== 'out') {
+    where.push("(s.status IS NULL OR s.status != 'skipped')");
+  }
   if (search) {
     where.push('(m.content LIKE ? OR m.sender LIKE ? OR m.conversation_name LIKE ? OR s.task LIKE ? OR s.intent LIKE ?)');
     const q = `%${search}%`;
@@ -440,13 +445,19 @@ export function stats() {
     last24h
   ).c;
 
-  const total = one(`SELECT COUNT(*) c FROM messages WHERE archived=0 AND kind!='out'`).c;
+  // 计数只算有实质内容的消息（排除被判为闲聊/信息通知的 skipped 消息），与列表视图保持一致
+  const total = one(
+    `SELECT COUNT(*) c FROM messages m LEFT JOIN summaries s ON s.message_id=m.id
+      WHERE m.archived=0 AND m.kind!='out' AND (s.status IS NULL OR s.status!='skipped')`
+  ).c;
 
   const atTotal = one(
-    `SELECT COUNT(*) c FROM messages WHERE kind='at' AND archived=0`
+    `SELECT COUNT(*) c FROM messages m LEFT JOIN summaries s ON s.message_id=m.id
+      WHERE m.kind='at' AND m.archived=0 AND (s.status IS NULL OR s.status!='skipped')`
   ).c;
   const dmTotal = one(
-    `SELECT COUNT(*) c FROM messages WHERE kind='dm' AND archived=0`
+    `SELECT COUNT(*) c FROM messages m LEFT JOIN summaries s ON s.message_id=m.id
+      WHERE m.kind='dm' AND m.archived=0 AND (s.status IS NULL OR s.status!='skipped')`
   ).c;
 
   const pending = one(
@@ -478,9 +489,10 @@ export function stats() {
   const weekAgo = now.getTime() - 7 * 24 * 3600 * 1000;
   const topSenders = d
     .prepare(
-      `SELECT sender, COUNT(*) c FROM messages
-        WHERE event_time >= ? AND archived=0 AND sender IS NOT NULL
-        GROUP BY sender ORDER BY c DESC LIMIT 8`
+      `SELECT m.sender, COUNT(*) c FROM messages m LEFT JOIN summaries s ON s.message_id=m.id
+        WHERE m.event_time >= ? AND m.archived=0 AND m.sender IS NOT NULL
+          AND m.kind!='out' AND (s.status IS NULL OR s.status!='skipped')
+        GROUP BY m.sender ORDER BY c DESC LIMIT 8`
     )
     .all(weekAgo);
 
