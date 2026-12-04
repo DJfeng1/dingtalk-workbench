@@ -48,7 +48,11 @@
   box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 4px 14px rgba(0,0,0,.045);
   transition: transform .32s var(--ease), box-shadow .32s var(--ease), border-color .32s var(--ease);
   position: relative;
-  overflow: hidden;
+  /* 关键：.list 是竖向 flex 容器，卡片必须不参与收缩，否则会被压成一条线。
+     （也不能给 .card 加 overflow:hidden——那会让 flex 子项的自动最小高度失效。） */
+  flex: 0 0 auto;
+  /* 用 clip-path 做圆角裁剪替代 overflow:hidden，不影响 flex 最小高度计算 */
+  clip-path: inset(0 round 18px);
 }
 .card::before {
   /* 左侧优先级色条：圆角内嵌，比直边框更像 iOS */
@@ -109,7 +113,7 @@
   border-radius: 12px;
   padding: 9px 12px;
   margin-bottom: 10px;
-  line-height: 1.55;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 96px;
@@ -117,6 +121,7 @@
   position: relative;
   cursor: pointer;
   transition: background .2s var(--ease);
+  max-width: 860px;
 }
 .card-raw:hover { background: var(--bg-hover); }
 .card-raw::after {
@@ -135,8 +140,11 @@
   border-top: 1px solid var(--border);
   padding-top: 10px;
   margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.sum-intent { font-size: 14px; font-weight: 620; letter-spacing: -.2px; margin-bottom: 7px; }
+.sum-intent { font-size: 14px; font-weight: 620; letter-spacing: -.2px; margin-bottom: 0; }
 .sum-brief {
   font-size: 13.5px;
   line-height: 1.62;
@@ -144,7 +152,12 @@
   border-radius: 12px;
   padding: 10px 12px;
   color: var(--text);
+  max-width: 860px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
 }
+.sum-brief .spark { color: var(--brand); flex: 0 0 auto; margin-top: 1px; }
 
 /* 标签胶囊 */
 .tag {
@@ -174,8 +187,8 @@
   transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease);
   position: relative;
   flex: 0 0 auto;
-  overflow: hidden;
   box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 3px 10px rgba(0,0,0,.04);
+  clip-path: inset(0 round 15px);
 }
 .board-card::before {
   content: '';

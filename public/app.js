@@ -445,17 +445,34 @@ function boardCardHtml(t, colKey) {
     </div>
 
     ${(() => {
-      const b = (s.brief || '').trim() || (() => {
-        // 老数据没 brief 时拼一段完整的话：谁 + 意图 + 要做的事 + 截止
+      // 说明行：只补充「标题里没有的信息」，避免标题与说明重复同一句话
+      const title = String(t.title || s.task || '').trim();
+      const brief = String(s.brief || '').trim();
+      let b = brief;
+      if (!b) {
         const p = [];
         if (s.who && s.who !== '未知') p.push(s.who);
         if (s.intent && s.intent !== '无实质内容') p.push(s.intent);
-        if (s.task && s.task !== s.intent && s.task !== t.title) p.push(`需${s.task}`);
-        let x = p.join('，');
-        if (s.due) x += `（截止${s.due}）`;
-        return x;
-      })();
-      return b ? `<div class="board-card-intent">${esc(b)}</div>` : '';
+        if (s.task && s.task !== s.intent && s.task !== title) p.push(`需${s.task}`);
+        b = p.join('，');
+        if (s.due) b += `（截止${s.due}）`;
+      }
+      // 去掉与标题重复的部分：先剥掉「对接人：」前缀，再判断是否与标题同义
+      let body = b;
+      const colon = body.indexOf('：');
+      if (colon > 0 && colon < 20) body = body.slice(colon + 1);
+      body = body.trim();
+      const norm = (x) => String(x || '').replace(/[\s，,。.！!？?~～、；;：:]/g, '');
+      // 说明与标题重复（或只是标题加个后缀）就不展示，只保留「对接人」信息
+      if (!body || norm(body) === norm(title) || norm(title).includes(norm(body)) || norm(body).includes(norm(title))) {
+        const who = String(s.who || '').trim();
+        const srcWho = String(t.sender || '').trim();
+        const person = who && who !== '未知' ? who : srcWho;
+        // 标题里已含对接人姓名时不再重复
+        if (person && title.includes(person)) return '';
+        return person ? `<div class="board-card-intent">${esc(person)}</div>` : '';
+      }
+      return `<div class="board-card-intent">${esc(b)}</div>`;
     })()}
 
     <div class="board-card-tags">

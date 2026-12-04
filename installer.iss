@@ -4,7 +4,7 @@
 ; ============================================================
 
 #define AppName "钉钉智能工作台"
-#define AppVersion "1.0.11"
+#define AppVersion "1.0.12"
 #define AppPublisher "内部工具"
 #define AppId "{{8F3A2C1D-7B4E-4A9C-B2D5-6E1F8A3C5D7B}"
 
