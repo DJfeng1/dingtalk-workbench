@@ -25,17 +25,18 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（已完成 ✅ v1.0.4）
+## 二、发布安装包（已完成 ✅ v1.0.5，最新）
 
-首个 Release 已发布：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4**
-附件：`DingTalkWorkbench-Setup-v1.0.4.exe`（56.7 MB）
+最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5**
+附件：`DingTalkWorkbench-Setup-v1.0.5.exe`（56.7 MB）
+（历史版本 v1.0.4：https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
 
-**发 give 同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。
+**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.5 升级提示，点一下即可静默安装。
 
 以后发新版：
 1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
 2. 打开 https://github.com/DJfeng1/dingtalk-workbench/releases → **Create a new release**
-3. Tag 填新版本号（如 `v1.0.5`），上传 `dist\钉钉智能工作台-安装程序.exe`
+3. Tag 填新版本号（如 `v1.0.6`），上传安装包时**用英文名**（如 `DingTalkWorkbench-Setup-v1.0.6.exe`，中文名会被 GitHub 转义成 `-.exe`，导致在线升级识别不到）
 4. 点 **Publish release** —— 开启自动升级的同事会自动收到提示
 
 ## 三、开启在线升级推送（关键）
@@ -51,7 +52,7 @@ git push
 - 你发新 Release（版本号比本地高、且带 `.exe` 附件）时，用户端会**自动弹出升级提示**
 - 用户点一下即可下载并安装（SHA256 校验 + 静默安装 + 自动重启）
 
-版本号规则：客户端比较的是 `v1.0.4` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.5），否则不会提示升级。
+版本号规则：客户端比较的是 `v1.0.5` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.6），否则不会提示升级。
 
 ## 四、手动清单模式（可选，用于自建升级服务器）
 
@@ -70,8 +71,14 @@ git push
 2. 新 Key 放到本机凭据文件 `C:\Users\Administrator\.dsh\.credentials.yaml` 的 `BAICHUAN_API_KEY:` 项
 3. 工作台已支持从凭据文件读取，配置里不用再写明文 Key
 
-## 六、本次新增功能一览（v1.0.4）
+## 六、本次新增功能一览
 
+**v1.0.5（最新）**
+- **日报归纳去人名**：按对接人分组、去重、限额，不再逐条罗列；真实人名泛化为「同事甲/乙…」
+- **任务看板去杂**：闲聊/无实质内容消息不再生成任务，历史纯闲聊已清理
+- **修复在线升级**：默认填好 GitHub 仓库地址，点「检查更新」不再报「未配置仓库」
+
+**v1.0.4**
 - **在线升级**：GitHub Releases / 自定义清单，自动检查 + 推送提示 + 校验安装
 - **脱敏**：源码、配置、安装包均无明文 Key 和真实姓名
 - **AI 总结改版**：日报/周报/任务卡片改为连贯段落，不再一段一句
