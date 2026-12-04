@@ -984,7 +984,7 @@ export function dayDigest(dayStr) {
   // 只看 done_at 会让那天的「今日完成」凭空消失。
   const doneMsg = d
     .prepare(
-      `SELECT m.id, s.task, s.priority, m.sender, a.created_at AS done_at
+      `SELECT m.id, s.task, s.priority, s.category, m.sender, m.kind, m.conversation_name, a.created_at AS done_at
          FROM activity_log a
          JOIN messages m ON m.id = a.task_ref
          JOIN summaries s ON s.message_id = m.id
@@ -1024,7 +1024,7 @@ export function dayDigest(dayStr) {
   const openMsg = d
     .prepare(
       `SELECT * FROM (
-         SELECT m.id, s.task, s.priority, s.due, m.event_time,
+         SELECT m.id, s.task, s.priority, s.due, s.category, m.event_time, m.kind, m.conversation_name, m.sender,
                 COALESCE(
                   (SELECT a.to_status FROM activity_log a
                     WHERE a.task_ref = m.id AND a.created_at < ?

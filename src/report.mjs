@@ -266,8 +266,13 @@ function isValidReport(text) {
 
 /**
  * 规则模板兜底（不依赖 AI）：归纳聚合版。
- * 不再逐条列几十条、也不再每条挂括号人名——按对接人分组、去重、限额，
- * 读起来是一段有重点的摘要，而不是冗长清单。
+ *
+ * 支持两种归类方式（设置里「日报归类方式」切换）：
+ *   - category：按工作类别编号（视频剪辑/翻译/素材核对…）
+ *   - person：按对接人编号（廖金玉/邱多佳/张婷…）
+ * 两者都输出带 1. 2. 3. 编号的清单，并标注私聊 💬 / 群@ 📣 来源。
+ *
+ * 运行时正常显示真实人名（本地私密使用）；GitHub 公开文件的脱敏层与此无关。
  */
 export function buildFallbackReport(digest, dayStr) {
   const clean = (s) => String(s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
@@ -277,15 +282,43 @@ export function buildFallbackReport(digest, dayStr) {
     return '自己';
   };
 
-  // 说明：运行时日报正常显示真实人名（本地私密使用）。
-  // 隐私要求只针对上传到 GitHub 的公开文件——那一层已在源码/配置/文档里脱敏，
-  // 不影响本地运行时展示。
+  let groupBy = 'category';
+  try {
+    const cfg = loadConfig();
+    groupBy = cfg.report?.groupBy === 'person' ? 'person' : 'category';
+  } catch {}
+
+  // 来源标签：私聊 💬私聊 / 群@ 📣群名 / 手动 ✍️
+  const srcLabel = (x) => {
+    if (x.source === 'manual' || x.kind === 'manual') return '✍️手动';
+    if (x.kind === 'at') return `📣${x.conversation_name ? '「' + x.conversation_name + '」' : '群@'}`;
+    if (x.kind === 'dm') return '💬私聊';
+    return '其他来源';
+  };
+
+  // 归类键：来源 + 工作类别/对接人，私聊和群@彻底分开
+  const keyOf = (x) => {
+    const base = (() => {
+      if (groupBy === 'person') return x.who && x.who !== '未知' ? x.who : '其他';
+      // category 模式：优先用已分类字段，其次按事项文字推断
+      if (x.category && x.category !== '闲聊' && x.category !== '信息通知') return x.category;
+      const t = x.t || '';
+      if (/翻译|语种|德法意西/.test(t)) return '翻译调整';
+      if (/视频|剪辑|拍摄|字幕|底色|包装|彩盒|海报|图片|素材/.test(t)) return '视频与素材';
+      if (/图片内容|核实|确认对方|回复/.test(t)) return '核对与回复';
+      if (/需求|方案|调整|改一下/.test(t)) return '需求对接';
+      if (/审批|签|审核/.test(t)) return '审批确认';
+      if (/催|进度|什么时候/.test(t)) return '进度催办';
+      return '其他事项';
+    })();
+    return `${srcLabel(x)} · ${base}`;
+  };
 
   /**
-   * 把 [{t,who}] 归纳成一段：按对接人分组、去重、每组限几条、总量封顶。
-   * 返回 { para, total } —— total 是被归纳的有效事项数。
+   * 把条目归纳成带编号的分组清单。
+   * 返回 { lines: string[], total }
    */
-  const aggregate = (items, { maxGroups = 5, perGroup = 4, cap = 12 } = {}) => {
+  const aggregate = (items, { maxGroups = 6, perGroup = 5, cap = 20 } = {}) => {
     const seen = new Set();
     const uniq = [];
     for (const x of items) {
@@ -294,50 +327,64 @@ export function buildFallbackReport(digest, dayStr) {
       const key = t.replace(/\s/g, '');
       if (seen.has(key)) continue;
       seen.add(key);
-      uniq.push({ t, who: x.who && x.who !== '未知' ? x.who : '' });
+      uniq.push({
+        t,
+        who: x.who && x.who !== '未知' ? x.who : '',
+        category: x.category || '',
+        kind: x.kind || (x.source === 'manual' ? 'manual' : ''),
+        conversation_name: x.conversation_name || '',
+        source: x.source || '',
+      });
     }
     const total = uniq.length;
-    if (!total) return { para: '无', total: 0 };
+    if (!total) return { lines: ['无'], total: 0 };
 
     const groups = new Map();
     for (const x of uniq) {
-      if (!groups.has(x.who)) groups.set(x.who, []);
-      groups.get(x.who).push(x.t);
+      const k = keyOf(x);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(x);
     }
-    const parts = [];
+
+    const lines = [];
+    let n = 0;
     let shown = 0;
-    for (const [who, ts] of groups) {
-      if (parts.length >= maxGroups || shown >= cap) break;
-      const few = ts.slice(0, perGroup);
-      parts.push(who ? `${who}：${few.join('、')}` : few.join('、'));
+    // 组按条数从多到少排，重点在前
+    const sorted = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+    for (const [name, xs] of sorted) {
+      if (lines.length >= maxGroups || shown >= cap) break;
+      const few = xs.slice(0, perGroup);
+      const itemsText = few.map((v) => v.t).join('、');
+      let extra = '';
+      if (xs.length > few.length) extra = ` 等 ${xs.length} 项`;
+      n += 1;
+      lines.push(`${n}. ${name}：${itemsText}${extra}。`);
       shown += few.length;
     }
-    let para = parts.join('；');
-    if (total > shown) para += ` 等 ${total} 项`;
-    return { para: para + '。', total };
+    return { lines, total };
   };
 
   const doneAgg = aggregate([
-    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender })),
-    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
+    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
+    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
   ]);
 
   const doingAgg = aggregate([
-    ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender })),
-    ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x) })),
-  ], { maxGroups: 4, perGroup: 3, cap: 8 });
+    ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
+    ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
+  ], { maxGroups: 4, perGroup: 4, cap: 12 });
 
   const todoAgg = aggregate([
-    ...digest.openMsg.filter((x) => x.board_status === 'todo').map((x) => ({ t: x.task, who: x.sender })),
-    ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x) })),
-  ], { maxGroups: 3, perGroup: 2, cap: 4 });
+    ...digest.openMsg.filter((x) => x.board_status === 'todo').map((x) => ({ t: x.task, who: x.sender, category: x.category, kind: x.kind, conversation_name: x.conversation_name })),
+    ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x), source: 'manual' })),
+  ], { maxGroups: 3, perGroup: 3, cap: 8 });
 
   return [
-    `【今日完成】\n${doneAgg.para}`,
+    `【今日完成】\n${doneAgg.lines.join('\n')}`,
     '',
-    `【进行中】\n${doingAgg.para}`,
+    `【进行中】\n${doingAgg.lines.join('\n')}`,
     '',
-    `【明日计划】\n${todoAgg.para}`,
+    `【明日计划】\n${todoAgg.lines.join('\n')}`,
   ].join('\n');
 }
 

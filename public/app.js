@@ -422,10 +422,10 @@ function boardCardHtml(t, colKey) {
   const prioClass = `prio-${prio}`;
 
   const sourceLine = isManual
-    ? '✍️ 手动添加'
+    ? '<span class="src-badge manual">✍️ 手动</span>'
     : kind === 'at'
-      ? `📣 ${esc(t.conversationName || '群聊')}`
-      : '💬 私聊';
+      ? `<span class="src-badge at">📣 群@ · ${esc(t.conversationName || '群聊')}</span>`
+      : `<span class="src-badge dm">💬 私聊</span>`;
 
   const actions = [];
   if (!isDone) {
@@ -1940,6 +1940,25 @@ function renderSettings() {
     </div>
 
     <div class="form-section">
+      <div class="form-section-title">日报归类</div>
+      <div class="field">
+        <label>归类方式</label>
+        <select data-key="report.groupBy">
+          <option value="category" ${(c.report?.groupBy || 'category') === 'category' ? 'selected' : ''}>按工作类别（视频/翻译/素材…）</option>
+          <option value="person" ${c.report?.groupBy === 'person' ? 'selected' : ''}>按对接人（谁提的需求）</option>
+        </select>
+        <div class="hint">决定日报里 1. 2. 3. 怎么分组。私聊 💬、群@ 📣 会分别标注，不会混在一起。</div>
+      </div>
+      <div class="field">
+        <label>自动生成日报</label>
+        <select data-key="report.autoDaily">
+          <option value="true" ${c.report?.autoDaily !== false ? 'selected' : ''}>开启</option>
+          <option value="false" ${c.report?.autoDaily === false ? 'selected' : ''}>关闭</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-section">
       <div class="form-section-title">在线升级</div>
       <div class="field">
         <label>启动时自动检查更新</label>
@@ -1992,7 +2011,7 @@ function renderSettings() {
 }
 
 function collectSettings() {
-  const patch = { collector: {}, summarizer: {}, filters: {}, ui: {}, updates: {} };
+  const patch = { collector: {}, summarizer: {}, filters: {}, ui: {}, updates: {}, report: {} };
   $$('#drawerBody [data-key]').forEach((el) => {
     const key = el.dataset.key;
     const parts = key.split('.'); // 支持 a.b.c 三级
@@ -2006,7 +2025,7 @@ function collectSettings() {
       v = String(v).split(',').map((x) => x.trim()).filter(Boolean);
     }
     // 布尔型 select（"true"/"false" 字符串）转成真正的布尔值
-    if (key === 'updates.autoCheck') v = v === true || v === 'true';
+    if (key === 'updates.autoCheck' || key === 'report.autoDaily') v = v === true || v === 'true';
 
     // 逐层构建嵌套对象
     let node = patch;

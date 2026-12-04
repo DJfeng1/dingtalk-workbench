@@ -1090,9 +1090,20 @@ svg { width: 18px; height: 18px; display: block; }
   padding-left: 24px;
   flex-wrap: wrap;
 }
-.board-card-src { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.board-card-src { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .board-card-who { font-weight: 550; color: var(--text-2); }
 .board-card-time { margin-left: auto; white-space: nowrap; }
+.src-badge {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px 6px; border-radius: 6px; font-size: 10px;
+  font-weight: 600; white-space: nowrap; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.src-badge.at { background: rgba(0,122,255,.1); color: #007aff; }
+.src-badge.dm { background: rgba(52,199,89,.12); color: #248a3d; }
+.src-badge.manual { background: rgba(142,142,147,.14); color: var(--text-2); }
+[data-theme=dark] .src-badge.at { background: rgba(10,132,255,.18); color: #64b5ff; }
+[data-theme=dark] .src-badge.dm { background: rgba(48,209,88,.16); color: #5ddc7a; }
 
 .board-card-actions {
   display: flex;

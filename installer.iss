@@ -1,10 +1,10 @@
 ; ============================================================
-;  钉钉智能工作台 · 安装程序脚本 (Inno Setup 7)
-;  生成标准 Windows 安装包 EXE
+;  钉钉智能工作�? · 安装程序脚本 (Inno Setup 7)
+;  生成标准 Windows 安装�? EXE
 ; ============================================================
 
-#define AppName "钉钉智能工作台"
-#define AppVersion "1.0.4"
+#define AppName "钉钉智能工作�?"
+#define AppVersion "1.0.7"
 #define AppPublisher "内部工具"
 #define AppId "{{8F3A2C1D-7B4E-4A9C-B2D5-6E1F8A3C5D7B}"
 
@@ -17,9 +17,9 @@ DefaultDirName={autopf}\DingTalkWorkbench
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=dist
-OutputBaseFilename=钉钉智能工作台-安装程序
+OutputBaseFilename=钉钉智能工作�?-安装程序
 ; 模型权重是高熵数据（已压缩过），再压缩几乎无效且极慢
-; lzma2/fast + 模型 nocompression：构建时间从 30+ 分钟降到 20 秒
+; lzma2/fast + 模型 nocompression：构建时间从 30+ 分钟降到 20 �?
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern
@@ -55,7 +55,7 @@ Source: "使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "登录钉钉.bat"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "修复登录问题.bat"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
-; --- 运行时（Node + dws）---
+; --- 运行时（Node + dws�?---
 Source: "runtime\node.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "runtime\dws.exe"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "runtime\skt.bin"; DestDir: "{app}\runtime"; Flags: ignoreversion skipifsourcedoesntexist
@@ -63,7 +63,7 @@ Source: "runtime\x7k2m9p4q1w864.dll"; DestDir: "{app}\runtime"; Flags: ignorever
 Source: "runtime\.dws-runtime-manifest.json"; DestDir: "{app}\runtime"; Flags: ignoreversion skipifsourcedoesntexist
 
 
-; --- 默认配置（只在不存在时写入，保留用户设置）---
+; --- 默认配置（只在不存在时写入，保留用户设置�?---
 Source: "config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Dirs]
@@ -90,9 +90,9 @@ Type: filesandordirs; Name: "{app}\data\app-profile"
 var
   KeepData: Boolean;
 
-// 升级检测
-// 注意：静默安装（/SILENT 或 /VERYSILENT）时必须直接放行，
-// 否则 MsgBox 在无界面模式下返回默认值会导致安装被中止
+// 升级�?�?
+// 注意：静默安装（/SILENT �? /VERYSILENT）时必须直接放行�?
+// 否则 MsgBox 在无界面模式下返回默认�?�会导致安装被中�?
 function InitializeSetup(): Boolean;
 var
   OldVersion: String;
@@ -107,13 +107,13 @@ begin
     'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3A2C1D-7B4E-4A9C-B2D5-6E1F8A3C5D7B}_is1',
     'DisplayVersion', OldVersion) then
   begin
-    if MsgBox('检测到已安装版本 ' + OldVersion + '，是否覆盖升级？',
+    if MsgBox('�?测到已安装版�? ' + OldVersion + '，是否覆盖升级？',
       mbConfirmation, MB_YESNO) = IDNO then
       Result := False;
   end;
 end;
 
-// 安装后自检：关键文件是否被拦截
+// 安装后自�?：关键文件是否被拦截
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Missing: String;
@@ -122,14 +122,14 @@ begin
   begin
     Missing := '';
     if not FileExists(ExpandConstant('{app}\runtime\dws.exe')) then
-      Missing := Missing + #13#10 + '  - runtime\dws.exe (钉钉采集器)';
+      Missing := Missing + #13#10 + '  - runtime\dws.exe (钉钉采集�?)';
     if not FileExists(ExpandConstant('{app}\runtime\node.exe')) then
       Missing := Missing + #13#10 + '  - runtime\node.exe (运行环境)';
 
     if Missing <> '' then
-      MsgBox('以下关键文件安装后不存在：' + Missing + #13#10#13#10 +
-             '通常是杀毒软件拦截导致的。' + #13#10 +
-             '请将安装目录加入杀毒软件白名单后重新安装。',
+      MsgBox('以下关键文件安装后不存在�?' + Missing + #13#10#13#10 +
+             '通常是杀毒软件拦截导致的�?' + #13#10 +
+             '请将安装目录加入�?毒软件白名单后重新安装�??',
              mbError, MB_OK);
   end;
 end;

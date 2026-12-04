@@ -226,6 +226,8 @@ export const DEFAULT_CONFIG = {
   report: {
     // 每天自动生成日报
     autoDaily: true,
+    // 日报归类方式：category=按工作类别编号 / person=按对接人编号
+    groupBy: 'category',
     // 触发时刻（24 小时制），默认下班 17:30
     dailyTime: { hour: 17, minute: 30 },
     // 每周自动生成周报（默认周五 18:00）

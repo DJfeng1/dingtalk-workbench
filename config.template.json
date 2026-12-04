@@ -93,6 +93,7 @@
   },
   "report": {
     "autoDaily": true,
+    "groupBy": "category",
     "dailyTime": {
       "hour": 17,
       "minute": 30
