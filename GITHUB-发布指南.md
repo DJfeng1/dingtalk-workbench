@@ -25,13 +25,13 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（已完成 ✅ v1.0.6，最新）
+## 二、发布安装包（已完成 ✅ v1.0.7，最新）
 
-最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6**
-附件：`DingTalkWorkbench-Setup-v1.0.6.exe`（56.7 MB）
-（历史版本：v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
+最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.7**
+附件：`DingTalkWorkbench-Setup-v1.0.7.exe`（56.7 MB）
+（历史版本：v1.0.6 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6 、v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
 
-**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.6 升级提示，点一下即可静默安装。
+**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.7 升级提示，点一下即可静默安装。
 
 以后发新版：
 1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
@@ -74,7 +74,12 @@ git push
 
 ## 六、本次新增功能一览
 
-**v1.0.6（最新）**
+**v1.0.7（最新）**
+- **日报 123 归类**：按「工作类别」或「按对接人」分组编号列出，设置里可随时切换
+- **来源清晰区分**：日报和看板明确标注「💬 私聊」与「📣 群@（带群名）」，不再混在一起
+- **看板去杂**：闲聊和无实质内容不进任务看板，只留真正的工作事项
+
+**v1.0.6**
 - **升级提示不乱吗**：自动清洗 Release 说明，去掉 markdown 符号与乱码行
 - **升级下载不超时**：长超时 + 断点续传 + 失败自动重试，59MB 安装包慢网络也能下完
 - **本地日报显示真名**：上传到 GitHub 的文件已脱敏，软件本地运行时正常显示真实人名
