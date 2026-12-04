@@ -586,7 +586,7 @@ export function stats() {
 
   const tasks = one(
     `SELECT COUNT(*) c FROM summaries s JOIN messages m ON m.id=s.message_id
-      WHERE s.status='done' AND s.task IS NOT NULL AND s.task != '' AND m.archived=0`
+      WHERE s.status='done' AND s.task IS NOT NULL AND s.task != '' AND m.archived=0 AND m.kind != 'out'`
   ).c;
 
   const starred = one(`SELECT COUNT(*) c FROM messages WHERE starred=1 AND archived=0`).c;
@@ -661,6 +661,7 @@ export function listTasks({ limit = 300 } = {}) {
          JOIN summaries s ON s.message_id = m.id
          LEFT JOIN task_status t ON t.message_id = m.id
         WHERE s.status='done' AND s.task IS NOT NULL AND s.task != '' AND m.archived=0
+          AND m.kind != 'out'   -- 我发出的消息不进任务看板（另有「我发出的」视图跟踪承诺）
         ORDER BY
           CASE s.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
           m.event_time DESC
@@ -1088,7 +1089,8 @@ export function dayDigest(dayStr) {
               ) AS board_status
          FROM messages m JOIN summaries s ON s.message_id = m.id
         WHERE s.status='done' AND s.task IS NOT NULL AND s.task != ''
-          AND m.event_time >= ? AND m.event_time < ? AND m.archived = 0`
+          AND m.event_time >= ? AND m.event_time < ? AND m.archived = 0
+          AND m.kind != 'out'   -- 我发出的消息不算"别人找我的任务"`
     )
     .all(end, start, end);
 
@@ -1109,6 +1111,7 @@ export function dayDigest(dayStr) {
          JOIN messages m ON m.id = a.task_ref
          JOIN summaries s ON s.message_id = m.id
         WHERE a.to_status = 'done' AND a.action IN ('move','create')
+          AND m.kind != 'out'
           AND a.created_at >= ? AND a.created_at < ?
           AND NOT EXISTS (
                 SELECT 1 FROM activity_log b
@@ -1153,7 +1156,7 @@ export function dayDigest(dayStr) {
                 ) AS board_status
            FROM messages m JOIN summaries s ON s.message_id = m.id
           WHERE s.status='done' AND s.task IS NOT NULL AND s.task != ''
-            AND m.archived=0 AND m.event_time < ?
+            AND m.archived=0 AND m.event_time < ? AND m.kind != 'out'
        ) WHERE board_status != 'done'
        ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, event_time DESC`
     )
