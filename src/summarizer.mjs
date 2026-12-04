@@ -4,7 +4,7 @@
  */
 import { loadConfig } from './config.mjs';
 import { chat, parseJsonLoose } from './llm.mjs';
-import { analyzeByRules } from './rules.mjs';
+import { analyzeByRules, isTrivialMessage } from './rules.mjs';
 
 const SYSTEM_PROMPT = `你是钉钉消息智能分析助手，服务对象是公司市场部设计组的{owner}。
 你的任务：把一条"别人找我"的钉钉消息，提炼成一张工作卡片。
@@ -125,6 +125,11 @@ export async function summarize(msg) {
   const cfg = loadConfig();
   if (!cfg.summarizer.enabled) {
     return { ok: false, error: 'summarizer disabled', skipped: true };
+  }
+
+  // 闲聊 / 无实质内容（哈哈哈、表情、链接、短应答）：不总结、不进看板、不进日报
+  if (isTrivialMessage(msg.content)) {
+    return { ok: false, error: 'trivial:闲聊无实质内容', skipped: true };
   }
 
   const owner = String(cfg.ui?.ownerName || '我').trim() || '我';

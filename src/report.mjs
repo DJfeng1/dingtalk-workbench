@@ -264,64 +264,110 @@ function isValidReport(text) {
   return true;
 }
 
-/** 规则模板兜底（不依赖 AI），同样带对接人和进度 */
-function buildFallbackReport(digest, dayStr) {
-  const srcOf = (x) => {
-    if (!x.sender) return '';
-    if (x.kind === 'at') return `${x.sender}（${x.conversation_name || '群'}）`;
-    return x.sender;
-  };
-
-  // 手动任务：从 detail 里取对接人（补录时会写入）
+/**
+ * 规则模板兜底（不依赖 AI）：归纳聚合版。
+ * 不再逐条列几十条、也不再每条挂括号人名——按对接人分组、去重、限额，
+ * 读起来是一段有重点的摘要，而不是冗长清单。
+ */
+export function buildFallbackReport(digest, dayStr) {
+  const clean = (s) => String(s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
   const manualWho2 = (x) => {
     const m = String(x.detail || '').match(/对接人[:：]\s*([^｜|\n]+)/);
     if (m && m[1].trim()) return m[1].trim();
     return '自己';
   };
 
-  // 每条都拼成「事项 + 对接人 + 进度」
-  const done = [
-    ...digest.doneMsg.map((x) => {
-      const s = srcOf(x);
-      return s ? `${x.task}（${s}提出）` : x.task;
-    }),
-    ...digest.doneManual.map((x) => `${x.title}（${manualWho2(x)}）`),
-  ].filter(Boolean);
+  // ---- 人名隐私泛化：真实姓名 → 稳定代号（同事甲/乙…），同一人代号恒定 ----
+  // 收集当天出现的所有真实人名：对接人(sender) + 任务文本里「回复/告知/联系+名字」。
+  const names = new Set();
+  const allRaw = [
+    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender })),
+    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
+    ...digest.openMsg.map((x) => ({ t: x.task, who: x.sender })),
+    ...digest.openManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
+  ];
+  const NOT_NAME = /^(她|他|对方|大家|客户|群|同事|一下|这个|那个|情况|事项|事情|说明|确认|内容|问题|方案|视频|字幕|图片|音频|文件|需求|会员|机器|背景|底色|素材|颜色|格式|进展|做法|平台|工具|链接|自己)$/;
+  for (const x of allRaw) {
+    if (x.who && x.who !== '未知' && x.who !== '自己' && !NOT_NAME.test(x.who)) names.add(String(x.who).trim());
+    const t = clean(x.t);
+    const re = /(?:回复|告知|通知|联系|找|催|发给)([\u4e00-\u9fa5]{2,3})(?=[，。、；\s]|$)/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const n = m[1].trim();
+      if (!NOT_NAME.test(n)) names.add(n);
+    }
+  }
+  const CODE = '甲乙丙丁戊己庚辛壬癸';
+  const codeFor = (name) => {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return `同事${CODE[h % CODE.length]}`;
+  };
+  const mask = (text) => {
+    let s = String(text || '');
+    for (const n of [...names].sort((a, b) => b.length - a.length)) {
+      if (n.length >= 2) s = s.split(n).join(codeFor(n));
+    }
+    return s;
+  };
 
-  const doing = [
-    ...digest.openMsg
-      .filter((x) => x.board_status === 'doing')
-      .map((x) => {
-        const s = srcOf(x);
-        return `${x.task}（${s ? s + '提出' : '来源未知'}，处理中）`;
-      }),
-    ...digest.openManual
-      .filter((x) => x.status === 'doing')
-      .map((x) => `${x.title}（${manualWho2(x)}，处理中）`),
-  ].filter(Boolean);
+  /**
+   * 把 [{t,who}] 归纳成一段：按对接人分组、去重、每组限几条、总量封顶。
+   * 返回 { para, total } —— total 是被归纳的有效事项数。
+   */
+  const aggregate = (items, { maxGroups = 5, perGroup = 4, cap = 12 } = {}) => {
+    const seen = new Set();
+    const uniq = [];
+    for (const x of items) {
+      const t = clean(x.t);
+      if (!t || /^无实质|^无$|闲聊/.test(t)) continue;
+      const key = t.replace(/\s/g, '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniq.push({ t: mask(t), who: x.who && x.who !== '未知' ? mask(x.who) : '' });
+    }
+    const total = uniq.length;
+    if (!total) return { para: '无', total: 0 };
 
-  const todo = [
-    ...digest.openMsg
-      .filter((x) => x.board_status === 'todo')
-      .map((x) => {
-        const s = srcOf(x);
-        return `${x.task}（${s ? s + '提出' : '来源未知'}，待开始）`;
-      }),
-    ...digest.openManual
-      .filter((x) => x.status === 'todo')
-      .map((x) => `${x.title}（${manualWho2(x)}，待开始）`),
-  ].filter(Boolean);
+    const groups = new Map();
+    for (const x of uniq) {
+      if (!groups.has(x.who)) groups.set(x.who, []);
+      groups.get(x.who).push(x.t);
+    }
+    const parts = [];
+    let shown = 0;
+    for (const [who, ts] of groups) {
+      if (parts.length >= maxGroups || shown >= cap) break;
+      const few = ts.slice(0, perGroup);
+      parts.push(who ? `${who}：${few.join('、')}` : few.join('、'));
+      shown += few.length;
+    }
+    let para = parts.join('；');
+    if (total > shown) para += ` 等 ${total} 项`;
+    return { para: para + '。', total };
+  };
 
-  // 连成一段自然的话，而不是逐条编号
-  const sec = (title, arr) =>
-    `${title}\n` + (arr.length ? arr.join('；').replace(/；$/, '') + '。' : '无');
+  const doneAgg = aggregate([
+    ...digest.doneMsg.map((x) => ({ t: x.task, who: x.sender })),
+    ...digest.doneManual.map((x) => ({ t: x.title, who: manualWho2(x) })),
+  ]);
+
+  const doingAgg = aggregate([
+    ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender })),
+    ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x) })),
+  ], { maxGroups: 4, perGroup: 3, cap: 8 });
+
+  const todoAgg = aggregate([
+    ...digest.openMsg.filter((x) => x.board_status === 'todo').map((x) => ({ t: x.task, who: x.sender })),
+    ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x) })),
+  ], { maxGroups: 3, perGroup: 2, cap: 4 });
 
   return [
-    sec('【今日完成】', done),
+    `【今日完成】\n${doneAgg.para}`,
     '',
-    sec('【进行中】', doing),
+    `【进行中】\n${doingAgg.para}`,
     '',
-    sec('【明日计划】', todo.slice(0, 3)),
+    `【明日计划】\n${todoAgg.para}`,
   ].join('\n');
 }
 

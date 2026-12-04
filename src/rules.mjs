@@ -51,9 +51,35 @@ const CATEGORY_RULES = [
 const NOISE_PATTERNS = [
   /^[好的嗯哦啊哈嘻嘿呀呢吧嘛]+$/,
   /^(收到|ok|OK|好|好的|行|可以|没问题|谢谢|感谢|辛苦了|多谢|赞|厉害|不错)[。！!~～]*$/,
-  /^\[?(图片|语音|视频|文件|表情)/,
+  // 只匹配「纯媒体占位」消息（可带数量词），例如 [图片]、语音、视频 2个。
+  // 不能写成 ^\[?(图片|…) 前缀匹配，否则「视频这样就样子吧再优化画面」这类真实工作消息会被误杀。
+  /^\[?(图片|语音|视频|文件|表情)\]?([\s\d个张条段份张]*)$/,
   /^(在吗|在么|在不在)[？?]*$/,
 ];
+
+/**
+ * 闲聊 / 无实质内容消息识别。
+ * 这类消息不该进看板、也不该进日报——否则「哈哈哈」「在路上」都变成任务。
+ * 判定：剥掉 @、链接、媒体占位、纯表情后，剩下的有意义文字过短，或是一句纯应答。
+ */
+export function isTrivialMessage(content) {
+  let text = String(content || '').trim().replace(/@[^\s@]+\s*/g, '').trim();
+  if (!text) return true;
+  if (NOISE_PATTERNS.some((re) => re.test(text))) return true;
+
+  const stripped = text
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/mediaId=[^\s)\]]+/gi, '')
+    .replace(/\[[^\]]{0,40}\]/g, '') // [图片] [衰] [投降][狗] 等表情/占位
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200d]/gu, '') // unicode emoji
+    .replace(/[\s，,。！!？?~～.…、；;："'“”‘’()（）\[\]]/g, '')
+    .trim();
+
+  if (stripped.length < 4) return true;
+  if (/^(哈|呵|嘻|嘿){2,}$/.test(stripped)) return true;
+  if (/^(好的?|收到|嗯|哦|啊|行|可以|没问题|谢谢|感谢|辛苦了|多谢|在吗|在么|在不在|是的?|对|ok|yes|no)$/i.test(stripped)) return true;
+  return false;
+}
 
 /** 任务动词提取 */
 const TASK_VERBS = [
@@ -74,9 +100,8 @@ export function analyzeByRules(msg) {
   const clean = content.replace(/@[^\s@]+\s*/g, '').trim();
   const text = clean || content;
 
-  // ---- 噪声判断 ----
-  const isNoise = NOISE_PATTERNS.some((re) => re.test(text));
-  if (isNoise || text.length < 3) {
+  // ---- 噪声判断：闲聊 / 无实质内容，直接不生成任务 ----
+  if (isTrivialMessage(content)) {
     return {
       who: sender,
       intent: '无实质内容',
@@ -86,6 +111,7 @@ export function analyzeByRules(msg) {
       category: '闲聊',
       actionItems: [],
       sentiment: 'neutral',
+      brief: '',
     };
   }
 
@@ -134,20 +160,17 @@ export function analyzeByRules(msg) {
     }
   }
 
-  // 没找到动词，用最长的子句（信息量最大）
+  // 没找到动作动词时，只有明确的「任务类」分类才用最长子句兜底；
+  // 普通「信息通知」一律不生成任务，避免播报/闲聊混进看板。
   if (!task && clauses.length) {
-    if (category === '信息通知' || category === '闲聊') {
-      task = '';
-    } else {
+    const actionable = ['素材交付', '需求对接', '进度催办', '会议安排', '审批确认', '问题反馈'];
+    if (actionable.includes(category)) {
       const longest = clauses.reduce((a, b) => (b.length > a.length ? b : a), '');
       task = longest.length > 30 ? longest.slice(0, 30) : longest;
     }
   }
 
-  // 兜底：medium/high 但没有任务时，用首句
-  if (!task && (priority === 'high' || priority === 'medium')) {
-    task = firstSentence.length > 30 ? firstSentence.slice(0, 30) : firstSentence;
-  }
+  // 不再用「medium/high + 首句」硬凑任务——那会把大量普通消息变成看板卡片。
 
   // ---- 动作项 ----
   const actionItems = [];
@@ -163,10 +186,9 @@ export function analyzeByRules(msg) {
   if (priority === 'high') sentiment = 'urgent';
   else if (/谢谢|感谢|辛苦|麻烦/i.test(text)) sentiment = 'friendly';
 
-  // ---- 兜底：medium/high 但没提取到任务时，用意图填充 ----
-  if (!task && (priority === 'high' || priority === 'medium') && intent && intent !== '无实质内容') {
-    task = intent.length > 30 ? intent.slice(0, 30) : intent;
-    if (!actionItems.length) actionItems.push(task);
+  // ---- 信息通知类且无明确动作：不进看板 ----
+  if (!task && (category === '信息通知')) {
+    actionItems.length = 0;
   }
 
   // brief：把意图/任务/对接人/截止连成一句完整的话，供前端卡片整段展示

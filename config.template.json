@@ -108,7 +108,7 @@
     "autoCheck": true,
     "checkIntervalMin": 120,
     "source": "github",
-    "repo": "",
+    "repo": "DJfeng1/dingtalk-workbench",
     "manifestUrl": "",
     "proxy": ""
   },

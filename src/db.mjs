@@ -137,6 +137,20 @@ export function initDb() {
   try { db.exec('ALTER TABLE summaries ADD COLUMN brief TEXT'); } catch {}
   // 每个连接都要显式开启（PRAGMA 是连接级设置）
   db.exec('PRAGMA foreign_keys = ON');
+
+  // 一次性迁移：清理历史「闲聊 / 纯信息通知」被误判成任务的摘要。
+  // 老版本会把「哈哈哈」「在路上」「链接」等硬凑成 task 塞进看板和日报。
+  // 用 meta 标记保证只跑一次，之后新消息由 summarizer 源头的 isTrivialMessage 拦截。
+  try {
+    const done = db.prepare("SELECT value FROM meta WHERE key='purge_trivial_v1'").get();
+    if (!done) {
+      const r = db.prepare(
+        `UPDATE summaries SET status='skipped', task=NULL, brief=NULL, error='trivial:历史闲聊清理'
+          WHERE status='done' AND category IN ('闲聊','信息通知')`
+      ).run();
+      db.prepare("INSERT INTO meta(key,value) VALUES('purge_trivial_v1',?)").run(String(r.changes || 0));
+    }
+  } catch {}
   return db;
 }
 

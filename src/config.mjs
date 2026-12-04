@@ -242,8 +242,8 @@ export const DEFAULT_CONFIG = {
     checkIntervalMin: 120,
     // 更新源：github = GitHub Releases（推荐，发 Release 即推送）；manifest = 自定义 JSON
     source: 'github',
-    // GitHub 仓库，形如 owner/repo
-    repo: '',
+    // GitHub 仓库，形如 owner/repo（默认指向作者仓库，别人装上即可收到升级推送）
+    repo: 'DJfeng1/dingtalk-workbench',
     // manifest 源地址（source=manifest 时用）
     manifestUrl: '',
     // 下载代理（留空则用 AI 通道的代理 / 系统代理）
