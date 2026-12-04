@@ -25,19 +25,20 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（已完成 ✅ v1.0.5，最新）
+## 二、发布安装包（已完成 ✅ v1.0.6，最新）
 
-最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5**
-附件：`DingTalkWorkbench-Setup-v1.0.5.exe`（56.7 MB）
-（历史版本 v1.0.4：https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
+最新 Release：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.6**
+附件：`DingTalkWorkbench-Setup-v1.0.6.exe`（56.7 MB）
+（历史版本：v1.0.5 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.5 、v1.0.4 https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4）
 
-**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.5 升级提示，点一下即可静默安装。
+**发给同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。已开启自动升级的同事启动后会自动收到 v1.0.6 升级提示，点一下即可静默安装。
 
 以后发新版：
 1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
 2. 打开 https://github.com/DJfeng1/dingtalk-workbench/releases → **Create a new release**
-3. Tag 填新版本号（如 `v1.0.6`），上传安装包时**用英文名**（如 `DingTalkWorkbench-Setup-v1.0.6.exe`，中文名会被 GitHub 转义成 `-.exe`，导致在线升级识别不到）
+3. Tag 填新版本号（如 `v1.0.7`），上传安装包时**用英文名**（如 `DingTalkWorkbench-Setup-v1.0.7.exe`，中文名会被 GitHub 转义成 `-.exe`，导致在线升级识别不到）
 4. 点 **Publish release** —— 开启自动升级的同事会自动收到提示
+5. Release 说明正文用纯文本写（不要带 markdown 的 `##`、`-`），否则客户端升级提示会显示这些符号；客户端也会自动清洗正文
 
 ## 三、开启在线升级推送（关键）
 
@@ -52,7 +53,7 @@ git push
 - 你发新 Release（版本号比本地高、且带 `.exe` 附件）时，用户端会**自动弹出升级提示**
 - 用户点一下即可下载并安装（SHA256 校验 + 静默安装 + 自动重启）
 
-版本号规则：客户端比较的是 `v1.0.5` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.6），否则不会提示升级。
+版本号规则：客户端比较的是 `v1.0.6` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.7），否则不会提示升级。
 
 ## 四、手动清单模式（可选，用于自建升级服务器）
 
@@ -73,7 +74,11 @@ git push
 
 ## 六、本次新增功能一览
 
-**v1.0.5（最新）**
+**v1.0.6（最新）**
+- **升级提示不乱吗**：自动清洗 Release 说明，去掉 markdown 符号与乱码行
+- **升级下载不超时**：长超时 + 断点续传 + 失败自动重试，59MB 安装包慢网络也能下完
+
+**v1.0.5**
 - **日报归纳去人名**：按对接人分组、去重、限额，不再逐条罗列；真实人名泛化为「同事甲/乙…」
 - **任务看板去杂**：闲聊/无实质内容消息不再生成任务，历史纯闲聊已清理
 - **修复在线升级**：默认填好 GitHub 仓库地址，点「检查更新」不再报「未配置仓库」

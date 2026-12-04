@@ -20,10 +20,10 @@ import { VERSION, compareVersion } from './version.mjs';
 const CURL = 'curl.exe';
 const STATE_FILE = () => path.join(os.tmpdir(), 'dingtalk-workbench-update-state.json');
 
-/** curl 统一参数（代理、超时、UA） */
-function curlArgs(url, proxy, extra = []) {
+/** curl 统一参数（代理、超时、UA）。maxTime 秒，下载大文件用长超时。 */
+function curlArgs(url, proxy, extra = [], maxTime = 120) {
   const args = [
-    '-sS', '-L', '--max-time', '120', '--connect-timeout', '20',
+    '-sS', '-L', '--max-time', String(maxTime), '--connect-timeout', '20',
     '-H', 'User-Agent: DingTalkWorkbench-Updater/' + VERSION,
     '-H', 'Accept: application/vnd.github+json',
   ];
@@ -53,13 +53,38 @@ function pickExe(assets = []) {
   return exes.find((a) => /安装程序|setup|installer/i.test(a.name || '')) || exes[0] || null;
 }
 
+/**
+ * 把 Release 说明清洗成干净的纯文本再展示。
+ * - 去掉 markdown 标题符号（## / #）、列表符号（- / * 统一成 •）
+ * - 丢弃整行几乎全是问号的乱码行（旧版 Release 正文编码坏掉的情况）
+ * - 合并多余空行
+ */
+function cleanNotes(raw) {
+  let lines = String(raw || '').trim().split(/\r?\n/);
+  const out = [];
+  for (const line of lines) {
+    let s = line.trim();
+    if (!s) {
+      if (out.length && out[out.length - 1] !== '') out.push('');
+      continue;
+    }
+    const q = (s.match(/[?？]/g) || []).length;
+    if (s.length >= 8 && q / s.length > 0.5) continue; // 乱码行
+    s = s.replace(/^#{1,6}\s*/, '');        // markdown 标题
+    s = s.replace(/^[-*]\s+/, '• ');        // markdown 列表
+    s = s.replace(/\*\*(.+?)\*\*/g, '$1');  // 加粗
+    out.push(s);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+}
+
 function normalizeFromGithub(release) {
   const asset = pickExe(release.assets || []);
   if (!asset) throw new Error('该 Release 未附带 .exe 安装包');
   const digest = String(asset.digest || '').replace(/^sha256:/i, '');
   return {
     version: String(release.tag_name || '').replace(/^v/i, ''),
-    notes: String(release.body || '').trim().slice(0, 2000),
+    notes: cleanNotes(release.body),
     publishedAt: release.published_at || '',
     asset: {
       name: asset.name || '安装包.exe',
@@ -76,7 +101,7 @@ function normalizeFromManifest(m) {
   if (!asset || !asset.url) throw new Error('清单里没有可用的下载地址（asset.url）');
   return {
     version: String(m.version || '').replace(/^v/i, ''),
-    notes: String(m.notes || m.body || '').trim().slice(0, 2000),
+    notes: cleanNotes(m.notes || m.body),
     publishedAt: m.publishedAt || '',
     asset: {
       name: asset.name || '安装包.exe',
@@ -169,26 +194,44 @@ export async function downloadUpdate(info, cfg = {}, onProgress = () => {}) {
 }
 
 function downloadWithCurl(url, dest, proxy, totalHint, onProgress) {
+  // 大文件（59MB）在慢网络下一次 120s 下不完：长超时 + 断点续传 + 失败自动重试。
   return new Promise((resolve, reject) => {
-    try { if (fs.existsSync(dest)) fs.unlinkSync(dest); } catch {}
-    const args = curlArgs(url, proxy, ['-o', dest, '--fail']);
-    const child = spawn(CURL, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-    let err = '';
-    child.stderr.on('data', (d) => { err += d.toString(); });
-    const timer = setInterval(() => {
-      try {
+    const runOnce = (attempt) => {
+      const extra = ['--fail', '-o', dest];
+      // 有已下载的部分用 -C - 续传，避免每次从头下
+      let resumeFrom = 0;
+      try { resumeFrom = fs.existsSync(dest) ? fs.statSync(dest).size : 0; } catch {}
+      if (resumeFrom > 0 && totalHint && resumeFrom < totalHint) extra.unshift('-C', '-');
+      // 超时随重试递增：600s / 900s，避免大文件被掐断
+      const maxTime = 600 + attempt * 300;
+      const args = curlArgs(url, proxy, extra, maxTime);
+      const child = spawn(CURL, args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = '';
+      child.stderr.on('data', (d) => { err += d.toString(); });
+      const timer = setInterval(() => {
+        try {
+          const got = fs.existsSync(dest) ? fs.statSync(dest).size : 0;
+          const total = totalHint || got;
+          onProgress(total ? Math.min(99, Math.round((got / total) * 100)) : 0, got, total);
+        } catch {}
+      }, 300);
+      const done = (code) => {
+        clearInterval(timer);
+        if (code === 0) { onProgress(100, totalHint, totalHint); return resolve(); }
         const got = fs.existsSync(dest) ? fs.statSync(dest).size : 0;
-        const total = totalHint || got;
-        onProgress(total ? Math.min(99, Math.round((got / total) * 100)) : 0, got, total);
-      } catch {}
-    }, 300);
-    const done = (code) => {
-      clearInterval(timer);
-      if (code === 0) { onProgress(100, totalHint, totalHint); resolve(); }
-      else reject(new Error(`curl 下载失败(exit ${code}): ${err.trim().slice(0, 300)}`));
+        const complete = totalHint && got >= totalHint;
+        if (complete) { onProgress(100, totalHint, totalHint); return resolve(); }
+        if (attempt < 2) {
+          // 失败但已有部分进度 → 下一轮从断点续传
+          return setTimeout(() => runOnce(attempt + 1), 1500);
+        }
+        reject(new Error(`curl 下载失败(exit ${code}): ${err.trim().slice(0, 300)}`));
+      };
+      child.on('error', (e) => { clearInterval(timer); reject(e); });
+      child.on('close', done);
     };
-    child.on('error', (e) => { clearInterval(timer); reject(e); });
-    child.on('close', done);
+    // 首次不删已有文件，让 -C - 能续上之前中断的进度
+    runOnce(0);
   });
 }
 
