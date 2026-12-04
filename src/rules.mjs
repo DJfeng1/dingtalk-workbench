@@ -47,8 +47,22 @@ const CATEGORY_RULES = [
   { cat: '问题反馈', res: [/问题/, /bug/i, /报错/, /不对/, /错误/, /异常/, /打不开/] },
 ];
 
-/** 纯媒体占位（清洗后的 [图片] / [视频 ×2] 等）：是真实消息，但不该被当成闲聊隐藏 */
-const PURE_MEDIA = /^\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]$/;
+/**
+ * 纯媒体占位（清洗后的 [图片] / [视频 ×2] / [文件] 等）。
+ *
+ * 语义：对方只发了一张图/一个文件，没说要我做什么。
+ * 这类消息不该生成任务卡，也不该进日报——否则看板会被「[图片]」刷屏。
+ * 但如果带了文字（「[图片] 这个字体对吗」），就仍按正常消息分析。
+ */
+const PURE_MEDIA = /^\s*\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]\s*$/;
+
+/** 去掉媒体占位后的剩余文字（用于判断"纯媒体"还是"图+要求"） */
+export function textWithoutMedia(content) {
+  return String(content || '')
+    .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /** 无意义消息（不需要任务） */
 const NOISE_PATTERNS = [
@@ -111,8 +125,20 @@ function normalizeMediaText(s) {
 export function isTrivialMessage(content) {
   let text = normalizeMediaText(String(content || '')).replace(/@[^\s@]+\s*/g, '').trim();
   if (!text) return true;
-  // 纯图片/文件等媒体：不算闲聊（对方发了素材通常有事，让 AI/规则正常处理）
-  if (PURE_MEDIA.test(text)) return false;
+  // 纯图片/文件消息：对方只发了素材、没说要我做什么 → 不生成任务、不进日报。
+  // 带了文字的（[图片] 这个字体对吗）会走到下面按正常消息分析。
+  if (PURE_MEDIA.test(text)) return true;
+  // 「[文件] xxx.mp4」这类：媒体标签后面只剩文件名/大小，等同纯媒体，也不算任务
+  if (/^\s*\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/.test(text)) {
+    const rest = text.replace(/^\s*\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]\s*/, '').trim();
+    // 剩下的是文件名（带扩展名/大小）或什么都没有 → 纯媒体
+    if (!rest) return true;
+    if (/^[\w\s.\-_()（）+&·~～、]+$/.test(rest)) return true;
+    if (/\.(mp4|mov|avi|mkv|wmv|flv|mp3|wav|m4a|png|jpe?g|gif|webp|bmp|pdf|docx?|xlsx?|pptx?|zip|rar|7z)$/i.test(rest)) return true;
+    if (/^[\w\s.\-_()（）+&·~～、]*\.(mp4|mov|avi|mkv|wmv|flv|mp3|wav|png|jpe?g|gif|pdf|docx?|xlsx?|pptx?|zip|rar|7z)\b/i.test(rest)) return true;
+    // 只剩"文件/大小/时长"这类元信息描述
+    if (/^[\d.]+\s*(KB|MB|GB|秒|分钟|个)$/i.test(rest)) return true;
+  }
   if (NOISE_PATTERNS.some((re) => re.test(text))) return true;
 
   const stripped = text

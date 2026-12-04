@@ -440,6 +440,21 @@ function topicCardHtml(g, colKey) {
     return out.join('');
   })();
 
+  // ---- 标题友好化：媒体占位单独展示，不要满屏「[图片]」 ----
+  const isMediaOnly = (s) => /^\s*\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]\s*$/.test(String(s || '').trim());
+  const mediaTags = (() => {
+    const m = String(g.title || '').match(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g) || [];
+    return m.map((x) => x.replace(/[\[\]]/g, ''));
+  })();
+  const plainTitle = String(g.title || '').replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ').replace(/\s+/g, ' ').trim();
+  // 标题只剩媒体占位时，用「对方发来图片/文件」这种有意义的说法
+  let displayTitle = plainTitle;
+  if (!displayTitle) {
+    const who0 = (g.senders || [])[0] || '对方';
+    const kindWord = mediaTags[0] || '消息';
+    displayTitle = `${who0} 发来${kindWord}`;
+  }
+
   // 展开明细：每条沟通一行，标出它的状态
   const detail = multi
     ? `<div class="topic-members" hidden>
@@ -448,9 +463,11 @@ function topicCardHtml(g, colKey) {
            const stLabel = { todo: '待完成', doing: '处理中', done: '已完成' }[st] || st;
            const when = m.eventTime ? timeAgo(m.eventTime) : '';
            const who1 = m.sender ? `<b>${esc(m.sender)}</b> ` : '';
+           const mt = String(m.title || '').replace(/\[(图片|语音|视频|文件)(\s*×\d+)?\]/g, ' ').replace(/\s+/g, ' ').trim();
+           const mText = mt || `发来${String(m.title || '').replace(/[\[\]]/g, '') || '消息'}`;
            return `<div class="topic-member" data-ref="${esc(m.id)}">
              <span class="tm-state tm-${esc(st)}">${stLabel}</span>
-             <span class="tm-text">${who1}${esc(String(m.title || '').slice(0, 80))}</span>
+             <span class="tm-text">${who1}${esc(mText.slice(0, 80))}</span>
              <span class="tm-time">${when}</span>
            </div>`;
          }).join('')}
@@ -462,7 +479,7 @@ function topicCardHtml(g, colKey) {
            data-ref="${esc(g.members[0].id)}" data-topic="${esc(g.key || '')}" draggable="true">
     <div class="board-card-top">
       <span class="board-prio ${prioClass}" title="优先级">${prioLabel}</span>
-      <span class="board-card-title">${esc(g.title || '事项')}</span>
+      <span class="board-card-title">${esc(displayTitle)}</span>
     </div>
 
     <div class="topic-meta">
@@ -519,12 +536,22 @@ function singleCardHtml(t, colKey) {
     actions.push(`<button class="board-act" data-move="doing" title="退回处理中">退回</button>`);
   }
 
+  // 标题友好化：纯 [图片]/[文件] 换成「某人 发来图片」
+  const rawTitle = String(t.title || s.task || s.intent || '待办');
+  const mediaWords = (rawTitle.match(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g) || [])
+    .map((x) => x.replace(/[\[\]]/g, ''));
+  let title = rawTitle.replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!title) {
+    const who0 = t.sender || String(s.who || '').trim() || '对方';
+    title = `${who0} 发来${mediaWords[0] || '消息'}`;
+  }
+
   return `
   <article class="board-card ${prioClass} ${isDone ? 'is-done' : ''}"
            data-ref="${esc(t.id)}" draggable="true">
     <div class="board-card-top">
       <span class="board-prio ${prioClass}" title="优先级">${prioLabel}</span>
-      <span class="board-card-title">${esc(t.title || s.task || s.intent || '待办')}</span>
+      <span class="board-card-title">${esc(title)}</span>
     </div>
 
     ${(() => {

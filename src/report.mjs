@@ -276,6 +276,31 @@ function isValidReport(text) {
  */
 export function buildFallbackReport(digest, dayStr) {
   const clean = (s) => String(s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
+
+  /** 是否为纯媒体占位（[图片]/[文件] 这类，不是真事项名） */
+  const isMediaOnly = (s) => /^\s*\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]\s*$/.test(String(s || '').trim());
+
+  /** 剥掉句首/句中的媒体占位，得到真正的描述 */
+  const stripMedia = (s) =>
+    String(s || '')
+      .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+  /**
+   * 把一条任务的标题规范成可读事项名：
+   *  - 「[图片]」这种纯占位 → 用对接人的诉求描述代替，没有就返回空（不写进日报）
+   *  - 「[图片] 这个字体对么」→ 去掉占位，保留文字
+   */
+  const normalizeTitle = (task, who) => {
+    const t = String(task || '').trim();
+    if (!t) return '';
+    if (isMediaOnly(t)) return '';
+    const noMedia = stripMedia(t);
+    if (noMedia && noMedia !== t) return noMedia;
+    return t;
+  };
+
   const manualWho2 = (x) => {
     const m = String(x.detail || '').match(/对接人[:：]\s*([^｜|\n]+)/);
     if (m && m[1].trim()) return m[1].trim();
@@ -334,16 +359,14 @@ export function buildFallbackReport(digest, dayStr) {
     const seen = new Set();
     const uniq = [];
     for (const x of items) {
-      const t = clean(x.t);
+      const who = x.who && x.who !== '未知' ? x.who : '';
+      // 规范标题：去掉媒体占位；纯 [图片] 这类直接丢弃，不进日报
+      const t = clean(normalizeTitle(x.t, who));
       if (!t || /^无实质|^无$|闲聊/.test(t)) continue;
       const key = t.replace(/\s/g, '');
       if (seen.has(key)) continue;
       seen.add(key);
-      uniq.push({
-        t,
-        who: x.who && x.who !== '未知' ? x.who : '',
-        category: x.category || '',
-      });
+      uniq.push({ t, who, category: x.category || '' });
     }
     const total = uniq.length;
     if (!total) return { lines: ['无'], total: 0 };
@@ -389,12 +412,26 @@ export function buildFallbackReport(digest, dayStr) {
     ...digest.openManual.filter((x) => x.status === 'todo').map((x) => ({ t: x.title, who: manualWho2(x), category: x.category })),
   ], { maxItems: 3 });
 
+  /**
+   * 明日计划兜底：待办为空时，用「今天还在进行中的事」续排到明天。
+   * 业务上这更贴近实际——没做完的事明天本来就要接着做，
+   * 而原来的逻辑只取 todo，导致全天任务都在 doing 时「明日计划」写「无」。
+   */
+  let todoLines = todoAgg.lines;
+  if (!todoAgg.total) {
+    const carry = aggregate([
+      ...digest.openMsg.filter((x) => x.board_status === 'doing').map((x) => ({ t: x.task, who: x.sender, category: x.category })),
+      ...digest.openManual.filter((x) => x.status === 'doing').map((x) => ({ t: x.title, who: manualWho2(x), category: x.category })),
+    ], { maxItems: 3 });
+    if (carry.total) todoLines = carry.lines;
+  }
+
   return [
     `【今日完成】\n${doneAgg.lines.join('\n')}`,
     '',
     `【进行中】\n${doingAgg.lines.join('\n')}`,
     '',
-    `【明日计划】\n${todoAgg.lines.join('\n')}`,
+    `【明日计划】\n${todoLines.join('\n')}`,
   ].join('\n');
 }
 
