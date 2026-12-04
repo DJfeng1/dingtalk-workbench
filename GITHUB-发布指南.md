@@ -4,17 +4,18 @@
 
 > **你的 Key 额度用完，不影响别人使用。** 软件内置零成本、离线可用的本地规则引擎，别人下载后默认就走规则模式，开箱即用，不需要你的 Key。AI 通道只是可选的"措辞增强"，谁想要 AI 增强，在自己设置里填自己的 Key 即可（各家新用户都有免费额度）。发布包里所有 Key 都是空的。
 
-## 一、上传到 GitHub（代码已脱敏）
+## 一、上传到 GitHub（已完成 ✅）
+
+代码已推送到公开仓库：**https://github.com/DJfeng1/dingtalk-workbench**
 
 项目根目录：`D:\AI工作区\dingtalk-workbench\`
 
+后续更新代码时，只需：
 ```powershell
 cd "D:\AI工作区\dingtalk-workbench"
-git init
 git add .
-git commit -m "钉钉智能工作台 v1.0.3"
-git remote add origin https://github.com/你的用户名/你的仓库名.git
-git push -u origin main
+git commit -m "更新说明"
+git push
 ```
 
 已配置 `.gitignore`，会自动排除：
@@ -26,8 +27,8 @@ git push -u origin main
 
 ## 二、发布安装包（别人下载用）
 
-1. 在 GitHub 仓库页面点 **Releases → Create a new release**
-2. Tag 填 `v1.0.3`，标题随意，说明写更新内容
+1. 打开 https://github.com/DJfeng1/dingtalk-workbench/releases → **Create a new release**
+2. Tag 填 `v1.0.4`，标题随意，说明写更新内容
 3. 把这两个文件上传为附件（Assets）：
    - `dist\钉钉智能工作台-安装程序.exe`（完整版，56.7 MB）
    - （可选）精简版文件夹打成 zip
@@ -40,7 +41,7 @@ git push -u origin main
 客户端升级功能已内置，只需让配置文件指向你的仓库：
 
 1. 用户打开工作台 → 设置 → 「在线升级」区
-2. 升级来源选 `github`，仓库填 `你的用户名/你的仓库名`（例如 `zhangsan/dingtalk-workbench`）
+2. 升级来源选 `github`，仓库填 `DJfeng1/dingtalk-workbench`
 3. 打开「自动检查更新」，保存
 
 之后：
@@ -48,7 +49,7 @@ git push -u origin main
 - 你发新 Release（版本号比本地高、且带 `.exe` 附件）时，用户端会**自动弹出升级提示**
 - 用户点一下即可下载并安装（SHA256 校验 + 静默安装 + 自动重启）
 
-版本号规则：客户端比较的是 `v1.0.3` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.4），否则不会提示升级。
+版本号规则：客户端比较的是 `v1.0.4` 这类语义版本，**每次发 Release 要递增版本号**（如 v1.0.5），否则不会提示升级。
 
 ## 四、手动清单模式（可选，用于自建升级服务器）
 
