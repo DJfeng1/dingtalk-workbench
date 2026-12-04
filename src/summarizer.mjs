@@ -30,8 +30,8 @@ const SYSTEM_PROMPT = `你是钉钉消息智能分析助手，服务对象是公
 - 如果消息只是通知无需行动，task 填空字符串，actionItems 填 []
 - 中文消息用中文输出
 
-示例输入：梁雪燕Anna 在群「视频管理群」@我：「明天上午9:30从这里出发」
-示例输出：{"who":"梁雪燕Anna","intent":"通知明天上午集合出发","task":"明天9:30前到集合点出发","priority":"medium","due":"明天上午 09:30","category":"会议安排","actionItems":["9:30前到集合点"],"sentiment":"neutral"}`;
+示例输入：同事甲 在群「视频管理群」@我：「明天上午9:30从这里出发」
+示例输出：{"who":"同事甲","intent":"通知明天上午集合出发","task":"明天9:30前到集合点出发","priority":"medium","due":"明天上午 09:30","category":"会议安排","actionItems":["9:30前到集合点"],"sentiment":"neutral"}`;
 
 // 「我发出的」消息专用提示词：提炼我答应别人的承诺/安排，防止自己忘记
 const OUT_SYSTEM_PROMPT = `你是个人工作助理，服务对象是市场部设计组的{owner}。

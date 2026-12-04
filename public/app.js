@@ -1464,7 +1464,7 @@ function openBackfill(day) {
     </div>
     <div class="field">
       <label>对接人（谁让你做的）</label>
-      <input type="text" id="bfWho" placeholder="例如：林铄-Emily，留空则写「自己」" maxlength="60">
+      <input type="text" id="bfWho" placeholder="例如：同事甲，留空则写「自己」" maxlength="60">
     </div>
     <div class="field-row">
       <div class="field">
