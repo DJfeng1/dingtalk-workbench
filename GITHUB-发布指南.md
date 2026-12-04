@@ -25,16 +25,18 @@ git push
 
 > 上传到 GitHub 的是**源码 + 干净配置模板 `config.template.json`**，别人下载后自己填 API Key 即可。
 
-## 二、发布安装包（别人下载用）
+## 二、发布安装包（已完成 ✅ v1.0.4）
 
-1. 打开 https://github.com/DJfeng1/dingtalk-workbench/releases → **Create a new release**
-2. Tag 填 `v1.0.4`，标题随意，说明写更新内容
-3. 把这两个文件上传为附件（Assets）：
-   - `dist\钉钉智能工作台-安装程序.exe`（完整版，56.7 MB）
-   - （可选）精简版文件夹打成 zip
-4. 点 **Publish release**
+首个 Release 已发布：**https://github.com/DJfeng1/dingtalk-workbench/releases/tag/v1.0.4**
+附件：`DingTalkWorkbench-Setup-v1.0.4.exe`（56.7 MB）
 
-别人进入 Releases 页面下载 exe，双击安装即可。
+**发 give 同事**：把上面的 Release 链接发给同事，他们下载 exe 双击安装即可（无需管理员权限）。
+
+以后发新版：
+1. 改代码 → 改 `src/version.mjs` 版本号 → `node build-exe.mjs` 重新打包
+2. 打开 https://github.com/DJfeng1/dingtalk-workbench/releases → **Create a new release**
+3. Tag 填新版本号（如 `v1.0.5`），上传 `dist\钉钉智能工作台-安装程序.exe`
+4. 点 **Publish release** —— 开启自动升级的同事会自动收到提示
 
 ## 三、开启在线升级推送（关键）
 
@@ -68,7 +70,7 @@ git push
 2. 新 Key 放到本机凭据文件 `C:\Users\Administrator\.dsh\.credentials.yaml` 的 `BAICHUAN_API_KEY:` 项
 3. 工作台已支持从凭据文件读取，配置里不用再写明文 Key
 
-## 六、本次新增功能一览（v1.0.3）
+## 六、本次新增功能一览（v1.0.4）
 
 - **在线升级**：GitHub Releases / 自定义清单，自动检查 + 推送提示 + 校验安装
 - **脱敏**：源码、配置、安装包均无明文 Key 和真实姓名
