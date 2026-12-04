@@ -20,6 +20,9 @@ import { VERSION, compareVersion } from './version.mjs';
 const CURL = 'curl.exe';
 const STATE_FILE = () => path.join(os.tmpdir(), 'dingtalk-workbench-update-state.json');
 
+/** 作者官方分发仓库：配置里没填 repo 时兜底，保证老版本也能收到升级推送 */
+const DEFAULT_REPO = 'DJfeng1/dingtalk-workbench';
+
 /** curl 统一参数（代理、超时、UA）。maxTime 秒，下载大文件用长超时。 */
 function curlArgs(url, proxy, extra = [], maxTime = 120) {
   const args = [
@@ -126,9 +129,9 @@ export async function checkUpdate(cfg = {}) {
       raw = await httpGetJson(u.manifestUrl, proxy);
       return finalize(normalizeFromManifest(raw));
     }
-    // 默认 github
-    if (!u.repo) return { available: false, current: VERSION, error: '未配置 GitHub 仓库 updates.repo（形如 owner/repo）' };
-    raw = await httpGetJson(`https://api.github.com/repos/${u.repo}/releases/latest`, proxy);
+    // 默认 github；repo 没填时用内置官方仓库兜底（老版本配置里没有 repo 也能升级）
+    const repo = u.repo || DEFAULT_REPO;
+    raw = await httpGetJson(`https://api.github.com/repos/${repo}/releases/latest`, proxy);
     return finalize(normalizeFromGithub(raw));
   } catch (e) {
     return { available: false, current: VERSION, error: String(e.message || e) };

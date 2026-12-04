@@ -1066,8 +1066,7 @@ function startUpdateChecker() {
   const cfg = loadConfig();
   const u = cfg.updates || {};
   if (u.autoCheck === false) return;
-  // 未配置更新源时不检查（避免无谓报错）
-  if (u.source !== 'manifest' && !u.repo) return;
+  // 更新源未显式配置时走内置默认（官方仓库），保证任何版本都能收到升级推送
 
   const run = async () => {
     try {
