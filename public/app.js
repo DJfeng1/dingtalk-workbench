@@ -455,7 +455,7 @@ function topicCardHtml(g, colKey) {
     displayTitle = `${who0} 发来${kindWord}`;
   }
 
-  // 展开明细：按对接人分组，每人一组，避免不同人的话混在一起
+  // 展开明细：按对接人分组，每条右侧一个勾选圆圈，可单独标记完成/退回
   const detail = multi
     ? (() => {
         const byPerson = new Map();
@@ -470,23 +470,32 @@ function topicCardHtml(g, colKey) {
         const blocks = groups.map(([person, list]) => {
           const rows = list.map((m) => {
             const st = m.boardStatus || 'todo';
-            const stLabel = { todo: '待完成', doing: '处理中', done: '已完成' }[st] || st;
+            const done = st === 'done';
             const when = m.eventTime ? timeAgo(m.eventTime) : '';
             const mt = String(m.title || '')
               .replace(/\[(图片|语音|视频|文件|表情|位置|名片)(\s*×\d+)?\]/g, ' ')
               .replace(/\s+/g, ' ')
               .trim();
             const mText = mt || `发来${String(m.title || '').replace(/[\[\]]/g, '') || '消息'}`;
-            return `<div class="topic-member" data-ref="${esc(m.id)}">
-              <span class="tm-state tm-${esc(st)}">${stLabel}</span>
+            // 勾选圆圈：已完成→实心勾（点击退回）；未完成→空心圈（点击完成）
+            const check = done
+              ? `<button class="tm-check checked" data-row-move="todo" title="已完成，点击退回">
+                   <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8 12.5l2.5 2.5L16 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                 </button>`
+              : `<button class="tm-check" data-row-move="done" title="标记这条已完成">
+                   <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+                 </button>`;
+            return `<div class="topic-member ${done ? 'is-done' : ''}" data-ref="${esc(m.id)}">
+              ${check}
               <span class="tm-text">${esc(mText.slice(0, 80))}</span>
               <span class="tm-time">${when}</span>
             </div>`;
           }).join('');
+          const doneN = list.filter((m) => (m.boardStatus || 'todo') === 'done').length;
           return `<div class="tm-person">
             <div class="tm-person-head">
               <span class="tm-person-name">${esc(person)}</span>
-              <span class="tm-person-count">${list.length} 条</span>
+              <span class="tm-person-count">${doneN === list.length ? '✓ ' : ''}${list.length} 条</span>
             </div>
             ${rows}
           </div>`;
@@ -699,6 +708,48 @@ function bindBoard() {
       e.currentTarget.textContent = box.hidden
         ? `展开 ${card.querySelectorAll('.topic-member').length} 条`
         : '收起';
+    });
+
+    // 明细行：每条右侧圆圈单独勾选完成/退回
+    card.querySelectorAll('.tm-check').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const row = btn.closest('.topic-member');
+        const id = row?.dataset.ref;
+        if (!id) return;
+        const to = btn.dataset.rowMove; // done | todo
+        try {
+          await api('/api/tasks/status', { method: 'POST', body: JSON.stringify({ ref: id, status: to }) });
+          // 局部更新这一行的外观
+          row.classList.toggle('is-done', to === 'done');
+          const checked = to === 'done';
+          btn.classList.toggle('checked', checked);
+          btn.dataset.rowMove = checked ? 'todo' : 'done';
+          btn.title = checked ? '已完成，点击退回' : '标记这条已完成';
+          btn.innerHTML = checked
+            ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8 12.5l2.5 2.5L16 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            : `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>`;
+          // 更新该人小节的计数
+          const person = btn.closest('.tm-person');
+          if (person) {
+            const rowsAll = [...person.querySelectorAll('.topic-member')];
+            const doneN = rowsAll.filter((x) => x.classList.contains('is-done')).length;
+            const cnt = person.querySelector('.tm-person-count');
+            if (cnt) cnt.textContent = `${doneN === rowsAll.length ? '✓ ' : ''}${rowsAll.length} 条`;
+          }
+          // 整组都完成了 → 2 秒后刷新，让事项卡自动落到「已完成」列
+          const allRows = [...card.querySelectorAll('.topic-member')];
+          const allDone = allRows.length > 0 && allRows.every((x) => x.classList.contains('is-done'));
+          if (allDone && to === 'done') {
+            toast('这件事全部完成', 'ok');
+            setTimeout(() => { renderTasks(); loadStats(); }, 900);
+          } else {
+            loadStats();
+          }
+        } catch (err) {
+          toast('操作失败: ' + err.message, 'err');
+        }
+      });
     });
 
     // 事项卡：整件完成（把组内所有条目一起置为完成）
