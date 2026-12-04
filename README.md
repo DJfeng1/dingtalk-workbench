@@ -17,8 +17,10 @@
 | 内置内容 | 大小 | 作用 |
 |---|---|---|
 | Node.js | 83 MB | 运行工作台 |
-| Ollama + qwen3:4b 模型 | 2.33 GB | 本地 AI，不联网、不登录、不花钱 |
+| 本地规则引擎 | 内置 | 零成本离线总结，不需要任何 Key、不联网 |
 | dws.exe | 57 MB | 钉钉消息采集器 |
+
+> 安装包**不含大语言模型**（体积仅 56.7 MB）。默认走本地规则引擎即可开箱使用；想要 AI 措辞增强，可在设置里填自己的 API Key。需要完全离线大模型的场景，请用 `build-offline.mjs` 单独构建离线版。
 
 首次打开会自动弹出钉钉扫码登录，同事扫自己的码即可。每人的数据完全独立。
 
@@ -86,8 +88,9 @@ npm run verify
 | 依赖 | 说明 |
 |---|---|
 | Inno Setup 7 | 编译器，装在 `C:\Program Files\Inno Setup 7\` |
-| Ollama | 已装并有 `qwen3:4b` 模型 |
 | dws.exe | 在 WorkBuddy 的 vendor 目录里 |
+
+> Ollama 大模型只在构建**离线版**（`build-offline.mjs`）时才需要；常规安装包不需要。
 
 产物在 `dist\钉钉智能工作台-安装程序.exe`。
 
